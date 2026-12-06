@@ -1,0 +1,294 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  novaFicha, saudePorNivel, marcador, usarPonto, mudarAssimilacao, clicar, limitar,
+  custo, atende, criacao, buscarCaracteristica, podeMarcar, mudarDeterminacao, bloqueio,
+  aindaCabe, CARACTERISTICAS, RESUMOS, escolherPacote, atualizar, rolar, rolarAssimilada,
+  NAIPES, ASSIMILACOES, descreverCusto, rolarTesteAssimilacao,
+  mutacoesDe, pressoesInoportunas, linhaMutacao, clarezaDeterminacao, anularPressao, encerrarCriacao
+} from './regras.js'
+
+test('saúde por nível = 1 + Potência + Resolução (exemplo da pág. 82)', () => {
+  const f = novaFicha()
+  assert.equal(saudePorNivel(f), 3)
+  f.instintos['Potência'] = 2
+  f.instintos['Resolução'] = 3
+  assert.equal(saudePorNivel(f), 6)
+})
+
+test('cabo de guerra: começa com Determinação 9 e Assimilação 1, tudo disponível', () => {
+  const f = novaFicha()
+  const trilha = Array.from({ length: 10 }, (_, j) => marcador(j + 1, f))
+  assert.deepEqual(trilha, [...Array(9).fill('det'), 'ass'])
+  usarPonto(f, 9) // gasta 1 de Determinação
+  usarPonto(f, 10) // gasta o de Assimilação
+  assert.equal(marcador(9, f), 'det gasto')
+  assert.equal(marcador(10, f), 'ass gasto')
+})
+
+test('ganhar Nível de Assimilação: Determinação nova começa cheia e o ponto novo já vale', () => {
+  const f = novaFicha()
+  f.det = 0 // Estado Suscetível
+  f.assPontos = 0
+  mudarAssimilacao(f, 2)
+  assert.deepEqual([f.ass, f.det, f.assPontos], [2, 8, 1])
+  mudarAssimilacao(f, 1) // recupera Determinação: não ganha pontos
+  assert.deepEqual([f.ass, f.det, f.assPontos], [1, 8, 0])
+  mudarAssimilacao(f, null) // campo apagado
+  assert.deepEqual([f.ass, f.det], [null, 8])
+})
+
+test('clicar e limitar', () => {
+  assert.equal(clicar(0, 3), 3)
+  assert.equal(clicar(3, 3), 2)
+  assert.equal(limitar(15, 10), 10)
+  assert.equal(limitar(null, 10), null)
+})
+
+test('características: custo, nomes da ficha antiga e requisitos', () => {
+  assert.equal(custo('Mãos Leves (2pts)'), 2) // nome da ficha de exemplo
+  assert.equal(custo('Dissimilado (2pts)'), 2) // fora do livro: usa o "(2pts)"
+  assert.equal(custo('Inventada'), undefined)
+  assert.equal(buscarCaracteristica('mira fatal')[1], 5)
+  const f = novaFicha()
+  assert.equal(atende(f, 'Influência 2+ e Expressão ou Furtividade 1+'), false)
+  f.instintos['Influência'] = 2
+  f.praticas['Furtividade'] = 1
+  assert.equal(atende(f, 'Influência 2+ e Expressão ou Furtividade 1+'), true)
+  assert.equal(atende(f, 'Assimilação 2+'), false)
+})
+
+test('criação: ficha nova não tem avisos', () => {
+  assert.deepEqual(criacao(novaFicha()).avisos, [])
+})
+
+test('criação: pontos, XP e avisos (ficha de exemplo do PDF)', () => {
+  const f = novaFicha()
+  Object.assign(f.instintos, { Influência: 3, Percepção: 2, Sagacidade: 2 })
+  Object.assign(f.conhecimentos, { Biologia: 1, Erudição: 2, Segurança: 1 })
+  Object.assign(f.praticas, { Expressão: 2, Furtividade: 3 })
+  f.caracteristicas[0].nome = 'Dissimilado (2pts)'
+  f.caracteristicas[1].nome = 'Mãos Leves (2pts)'
+  f.caracteristicas[2].nome = 'Racional (3 pts)'
+  f.caracteristicas[3].nome = 'Sono Leve (1pt)'
+  const r = criacao(f)
+  assert.equal(r.instintosLivres, 4)
+  assert.equal(r.aptidoes, 7)
+  assert.equal(r.xpAptidoes, 8) // Furtividade 3 (6 XP) + 1 nível além dos 7 pontos (2 XP)
+  assert.equal(r.xpCaracteristicas, 8)
+  assert.deepEqual(r.avisos, [
+    'Instintos usam 4 pontos livres; o limite é 3.',
+    'Experiência: 16 gastos de 7.',
+    'Mãos-Leves exige Reação 2+ e Furtividade 2+.'
+  ])
+})
+
+test('criação: subir um Conhecimento de 2 para 3 custa 6 XP (pág. 83)', () => {
+  const f = novaFicha()
+  f.conhecimentos['Medicina'] = 3
+  assert.deepEqual([criacao(f).aptidoes, criacao(f).xpAptidoes], [2, 6])
+  f.caracteristicas[0].nome = 'Estágio Avançado'
+  assert.equal(criacao(f).assInicial, 2)
+})
+
+test('criação: não deixa passar de 3 pontos livres em Instintos nem de 3 em cada', () => {
+  const f = novaFicha()
+  f.instintos['Potência'] = 3
+  f.instintos['Resolução'] = 2
+  f.instintos['Reação'] = 2
+  f.instintos['Percepção'] = 2 // 3 livres usados
+  assert.equal(podeMarcar(f, 'instintos', 'Influência', 2), false) // 4º ponto livre
+  assert.equal(podeMarcar(f, 'instintos', 'Potência', 4), false) // 4 em um Instinto
+  assert.equal(podeMarcar(f, 'instintos', 'Potência', 2), true) // descer sempre pode
+})
+
+test('criação: Aptidões até 2 cada e 7 pontos; acima disso só com Experiência', () => {
+  const f = novaFicha()
+  Object.assign(f.praticas, { Armas: 2, Atletismo: 2, Expressão: 2, Furtividade: 1 }) // 7 pontos
+  assert.equal(podeMarcar(f, 'praticas', 'Manufaturas', 1), true) // 8º ponto custa 2 XP, cabe
+  f.caracteristicas[0].nome = 'Mira Fatal' // 5 XP
+  assert.equal(podeMarcar(f, 'praticas', 'Manufaturas', 1), true) // 5 + 2 = 7, ainda cabe
+  assert.equal(podeMarcar(f, 'praticas', 'Manufaturas', 2), false) // nível 2 soma 4 XP: 5 + 2 + 4 = 11
+})
+
+test('criação: Conhecimento e Prática não passam de 2, mesmo com XP sobrando', () => {
+  const f = novaFicha()
+  assert.equal(podeMarcar(f, 'conhecimentos', 'Medicina', 3), false)
+  assert.equal(podeMarcar(f, 'praticas', 'Armas', 3), false)
+  f.criacao = false // depois da criação, sobe com Experiência: nível 3 custa 6
+  assert.equal(podeMarcar(f, 'conhecimentos', 'Medicina', 3), true)
+})
+
+test('depois da criação os limites seguem; a Experiência do jogo soma aos 7', () => {
+  const f = novaFicha()
+  f.criacao = false
+  Object.assign(f.instintos, { Potência: 3, Reação: 3 }) // 4 livres, acima do limite
+  assert.equal(podeMarcar(f, 'instintos', 'Influência', 2), false)
+  assert.equal(podeMarcar(f, 'instintos', 'Potência', 2), true) // descer sempre pode
+  f.conhecimentos['Medicina'] = 3 // 2 de pontos + 6 XP = 6 de 7
+  assert.equal(podeMarcar(f, 'praticas', 'Armas', 3), false) // mais 6 XP não cabe
+  f.xpJogo = 5
+  assert.equal(podeMarcar(f, 'praticas', 'Armas', 3), true) // 12 de 12
+  assert.equal(podeMarcar(f, 'praticas', 'Armas', 4), false)
+})
+
+test('Instintos depois da criação: só após a mutação, a 3x o nível novo (pág. 248)', () => {
+  const f = novaFicha()
+  Object.assign(f.instintos, { Potência: 3, Reação: 2 }) // os 3 pontos livres da criação
+  encerrarCriacao(f)
+  assert.equal(criacao(f).xp, 0)
+  assert.equal(podeMarcar(f, 'instintos', 'Potência', 4), false) // sem Teste de Assimilação
+  f.instintoLiberado = true
+  assert.equal(podeMarcar(f, 'instintos', 'Potência', 4), false) // 12 XP, só tem 7
+  f.xpJogo = 5
+  assert.equal(podeMarcar(f, 'instintos', 'Potência', 4), true) // 12 de 12
+  assert.equal(podeMarcar(f, 'instintos', 'Potência', 5), false) // mais 15
+  f.instintos['Reação'] = 4 // exemplo do livro: de 2 para 4 custa 9 + 12
+  assert.equal(criacao(f).xpInstintos, 21)
+  assert.deepEqual(criacao(f).avisos, ['Experiência: 21 gastos de 12.']) // sem os avisos de limite da criação
+})
+
+test('cabo de guerra: Determinação e Assimilação sempre somam 10', () => {
+  const f = novaFicha()
+  mudarDeterminacao(f, 6)
+  assert.equal(f.ass, 4)
+  assert.equal(10 - f.ass, 6)
+  mudarAssimilacao(f, 7)
+  assert.equal(10 - f.ass, 3)
+})
+
+test('características: bloqueia sem requisito, sem XP ou repetida', () => {
+  const f = novaFicha()
+  const k = (nome) => buscarCaracteristica(nome)
+  const xp = () => criacao(f).xp
+  assert.equal(bloqueio(f, 0, k('Sono Leve'), xp()), '')
+  assert.equal(bloqueio(f, 0, k('Mãos-Leves'), xp()), 'exige Reação 2+ e Furtividade 2+')
+  f.caracteristicas[1].nome = 'Sono Leve'
+  assert.equal(bloqueio(f, 0, k('Sono Leve'), xp()), 'já escolhida')
+  assert.equal(bloqueio(f, 1, k('Sono Leve'), xp()), '') // a que já está no espaço segue liberada
+  Object.assign(f.praticas, { Expressão: 2, Armas: 2 })
+  f.instintos['Percepção'] = 3
+  f.conhecimentos['Geografia'] = 2
+  f.caracteristicas[2].nome = 'Batedor' // 2 XP: total 3
+  assert.equal(bloqueio(f, 0, k('Motivar Aliado'), xp()), 'exige Expressão 3+')
+  f.caracteristicas[3].nome = 'Construtor (3 pts)' // total 6
+  assert.equal(bloqueio(f, 0, k('Atenção Redobrada'), xp()), 'XP insuficiente') // 6 + 2 > 7
+  assert.equal(bloqueio(f, 0, k('Cavaleiro'), xp()), '') // 6 + 1 = 7
+  f.xpJogo = 1
+  assert.equal(bloqueio(f, 0, k('Atenção Redobrada'), xp()), '') // Experiência ganha no jogo: 6 + 2 = 8
+})
+
+test('toda Característica do livro tem resumo do efeito', () => {
+  assert.deepEqual(CARACTERISTICAS.filter(([n]) => !RESUMOS[n]).map(([n]) => n), [])
+})
+
+test('XP em 6/7: a sobra só cabe numa Característica de 1 XP', () => {
+  const f = novaFicha()
+  Object.assign(f.praticas, { Armas: 2, Atletismo: 2, Expressão: 2, Furtividade: 2, Manufaturas: 2 }) // 3 níveis além dos 7 pontos: 6 XP
+  assert.equal(criacao(f).xp, 6)
+  assert.equal(aindaCabe(f), true) // Sono Leve (1 XP) cabe
+  f.caracteristicas.forEach((c, i) => (c.nome = `Nada${'abcdef'[i]} (0 pts)`)) // sem espaço vazio
+  assert.equal(aindaCabe(f), false) // e subir Aptidão custaria 2: a sobra fica
+})
+
+test('pacote de equipamento vira uma linha nas Anotações e trocar substitui a linha', () => {
+  const f = novaFicha()
+  f.notas = 'deve dinheiro ao Zé'
+  escolherPacote(f, 'Curandeiro')
+  escolherPacote(f, 'Nômade')
+  assert.equal(f.pacote, 'Nômade')
+  assert.equal(f.notas.match(/Equipamento inicial/g).length, 1)
+  assert.match(f.notas, /^Equipamento inicial \(Pacote Nômade\): .*\ndeve dinheiro ao Zé$/)
+  escolherPacote(f, '') // "nenhum pacote" tira a linha
+  assert.deepEqual([f.pacote, f.notas], ['', 'deve dinheiro ao Zé'])
+  f.notas = ''
+  escolherPacote(f, 'Mercador')
+  assert.equal(f.notas, 'Equipamento inicial (Pacote Mercador): Ábaco, balança, caderno de notas, kit de escrita e mapas úteis.')
+})
+
+test('ficha antiga: o texto de Propósitos Pessoais vai para o Propósito 1', () => {
+  const f = atualizar({ propositosPessoais: 'Achar o irmão' })
+  const fim = { foto: '', criacao: false, instintosBase: {} }
+  assert.deepEqual(f, { proposito1: 'Achar o irmão', proposito2: '', ...fim })
+  assert.deepEqual(atualizar({ proposito1: 'a', proposito2: 'b' }), { proposito1: 'a', proposito2: 'b', ...fim })
+  // ficha ainda em criação mantém as regras de criação
+  assert.equal(atualizar(novaFicha()).criacao, true)
+})
+
+test('rolagem: Instinto em d6, Aptidão em d10, faces da tabela da pág. 43', () => {
+  const faces = (lados) => Array.from({ length: lados }, (_, i) => (i + 0.5) / lados) // sorteia 1, 2, ..., lados
+  let i = 0
+  let seq = faces(6)
+  const d6 = rolar(6, 0, () => seq[i++]).map((d) => d.simbolos)
+  assert.deepEqual(d6, ['', '', 'C', 'C', 'BC', 'A']) // 3 Pressões, 1 Adaptação, 1 Sucesso
+  i = 0
+  seq = faces(10)
+  const d10 = rolar(0, 10, () => seq[i++])
+  assert.equal(d10.every((d) => d.dado === 'd10'), true)
+  const conta = (s) => d10.map((d) => d.simbolos).join('').split(s).length - 1
+  assert.deepEqual([conta('A'), conta('B'), conta('C')], [7, 3, 5]) // como no livro: 7 A, 3 B, 5 C
+  assert.equal(rolar(2, 3).length, 5)
+})
+
+test('rolagem assimilada: só d12, com as faces 11 e 12 da tabela', () => {
+  let i = 0
+  const seq = Array.from({ length: 12 }, (_, f) => (f + 0.5) / 12)
+  const d12 = rolarAssimilada(12, () => seq[i++])
+  assert.equal(d12.every((d) => d.dado === 'd12'), true)
+  assert.deepEqual(d12.slice(-2).map((d) => d.simbolos), ['ABBC', 'CC'])
+})
+
+test('Assimilações: 13 cartas em cada naipe, custos só com Sucesso, Adaptação e Pressão', () => {
+  for (const [naipe] of NAIPES) {
+    assert.equal(ASSIMILACOES[naipe].length, 13, naipe)
+    for (const [, , pag, muts] of ASSIMILACOES[naipe]) {
+      assert.ok(pag >= 126 && pag <= 162)
+      for (const [custo, nome, req] of muts) {
+        assert.match(custo, /^[ABC]+$/, nome)
+        assert.ok([0, 3, 5, 7].includes(req), nome)
+      }
+    }
+  }
+  assert.equal(descreverCusto('BBA'), '2 Adaptações + 1 Sucesso')
+  assert.equal(descreverCusto('C'), '1 Pressão')
+})
+
+test('Teste de Assimilação: 1d10 e um d12 por Nível de Assimilação', () => {
+  assert.deepEqual(rolarTesteAssimilacao(3).map((d) => d.dado), ['d10', 'd12', 'd12', 'd12'])
+})
+
+test('Assimilações possuídas: acha a mutação pela linha e conta as Pressões das Inoportunas', () => {
+  for (const [naipe] of NAIPES)
+    for (const [aspecto, , , muts] of ASSIMILACOES[naipe])
+      for (const m of muts) assert.ok(m[3]?.length > 10, `${aspecto} ${m[1]} sem resumo`)
+  const f = novaFicha()
+  f.assimilacoes[2] = [linhaMutacao('Assimilação Atrofiante', 'Rigidez Articular', 'CC'), 'Mutação da mesa (3 Pressões)', ''].join('\n')
+  const [m, livre] = mutacoesDe('♠', f.assimilacoes[2])
+  assert.equal(m.pag, 144)
+  assert.equal(livre.custo, undefined)
+  assert.equal(pressoesInoportunas(f), 5)
+  f.pressoesAnuladas = 2
+  assert.equal(pressoesInoportunas(f), 3)
+})
+
+test('Clareza de Propósito: anula Pressão da mutação escolhida e tira a mutação quando zera', () => {
+  const f = novaFicha()
+  const rigidez = linhaMutacao('Assimilação Atrofiante', 'Rigidez Articular', 'CC')
+  const tremores = linhaMutacao('Assimilação Neuropática', 'Tremores', 'CCC')
+  f.assimilacoes[2] = `${rigidez}\n${tremores}`
+  anularPressao(f, rigidez)
+  assert.equal(pressoesInoportunas(f), 4)
+  assert.equal(f.assimilacoes[2], `${rigidez}\n${tremores}`)
+  anularPressao(f, rigidez)
+  assert.equal(f.assimilacoes[2], tremores) // sem Pressões, sai da ficha
+  assert.equal(pressoesInoportunas(f), 3)
+  assert.deepEqual(f.anuladas, {})
+})
+
+test('Clareza de Propósito: sobe a Determinação e enche os pontos', () => {
+  const f = novaFicha()
+  mudarAssimilacao(f, 3)
+  f.det = 2
+  clarezaDeterminacao(f)
+  assert.deepEqual([f.ass, f.det], [2, 8])
+})

@@ -1,0 +1,37 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mesclar, paraBanco, temBanco } from './banco.js'
+
+const ficha = (id, nome, extra = {}) => ({ id, nome, ...extra })
+
+test('banco: sem configuração, o site fica só no navegador', () => {
+  assert.equal(temBanco, false)
+})
+
+test('banco: o que é só deste navegador não sobe', () => {
+  assert.deepEqual(paraBanco(ficha('a', 'Ana', { travada: true, nuvem: true })), { id: 'a', nome: 'Ana' })
+})
+
+test('banco: junta as fichas daqui com as do banco', () => {
+  const locais = [
+    ficha('a', 'Ana velha', { travada: true, nuvem: true }), // o banco tem versão nova
+    ficha('b', 'Bia editando', { travada: false, nuvem: true }), // editando aqui: fica a daqui
+    ficha('c', 'Caio pendente', { travada: true, nuvem: true }), // mudou aqui e não subiu
+    ficha('d', 'Davi excluído', { travada: true, nuvem: true }), // sumiu do banco: alguém excluiu
+    ficha('e', 'Eva só daqui', { travada: true }), // nunca subiu: fica (e sobe)
+    ficha('f', 'Rascunho', { nova: true, escrita: true }) // em criação: fica só aqui
+  ]
+  const remotas = [ficha('a', 'Ana'), ficha('b', 'Bia do banco'), ficha('c', 'Caio do banco'), ficha('g', 'Gil de outro aparelho')]
+  const juntas = mesclar(locais, remotas, new Set(['c']))
+  assert.deepEqual(
+    juntas.map((f) => [f.id, f.nome, f.travada]),
+    [
+      ['a', 'Ana', true],
+      ['b', 'Bia editando', false],
+      ['c', 'Caio pendente', true],
+      ['e', 'Eva só daqui', true],
+      ['f', 'Rascunho', undefined],
+      ['g', 'Gil de outro aparelho', true]
+    ]
+  )
+})

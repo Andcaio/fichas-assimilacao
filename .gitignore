@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.netlify/
+
+# chaves do Supabase (modelo em .env.example)
+.env
+.env.*
+!.env.example
+
+# PDFs do livro e da ficha oficial: material com direitos autorais, não vai para o GitHub
+*.pdf
+
+.claude/settings.local.json
+.DS_Store
+Thumbs.db

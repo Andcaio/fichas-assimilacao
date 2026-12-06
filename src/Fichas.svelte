@@ -1,0 +1,413 @@
+<script>
+  import Painel from './Painel.svelte'
+  import Escrita from './Escrita.svelte'
+  import { novaFicha, atualizar, encerrarCriacao, INSTINTOS } from './regras.js'
+  import { temBanco, baixar, enviar, apagar, paraBanco, mesclar } from './banco.js'
+
+  // usuario = conta logada (null sem banco). Cada conta tem a sua cópia local, para quem divide o
+  // computador não ver nem enviar as fichas do outro.
+  let { usuario = null, onsair } = $props()
+  const CHAVE = usuario ? `fichas-assimilacao:${usuario.id}` : 'fichas-assimilacao'
+  // fichas de antes do login ficam com a primeira conta que entrar neste navegador
+  if (usuario && !localStorage.getItem(CHAVE) && localStorage.getItem('fichas-assimilacao')) {
+    localStorage.setItem(CHAVE, localStorage.getItem('fichas-assimilacao'))
+    localStorage.removeItem('fichas-assimilacao')
+  }
+
+  const ler = (json) => JSON.parse(json ?? '[]').map(atualizar)
+  let fichas = $state(ler(localStorage.getItem(CHAVE)))
+  $effect(() => {
+    const json = JSON.stringify(fichas)
+    try {
+      localStorage.setItem(CHAVE, json)
+    } catch {
+      alert('O navegador ficou sem espaço para salvar as fichas. Remova alguma foto ou ficha antiga.')
+    }
+  })
+
+  // rotas por hash: #/ = lista, #/<id> = ficha aberta
+  let id = $state(location.hash.slice(2))
+  const aberta = $derived(fichas.findIndex((f) => f.id === id))
+  // o site todo usa o visual escuro do painel; a ficha aberta fica salva (modo de jogo) ou editando
+  const painel = $derived(aberta >= 0 && fichas[aberta].travada)
+
+  // banco compartilhado: o localStorage continua como cópia local (e guarda rascunhos e edições em curso)
+  const PENDENTES = CHAVE + ':pendentes' // ids que mudaram aqui e ainda não chegaram ao banco
+  const pendentes = new Set(JSON.parse(localStorage.getItem(PENDENTES) ?? '[]'))
+  const guardarPendentes = () => localStorage.setItem(PENDENTES, JSON.stringify([...pendentes]))
+  let estadoBanco = $state(temBanco ? 'carregando' : 'local') // 'ok' | 'erro'
+  let sincronizou = $state(false) // só envia depois de saber o que já está no banco
+  const enviadas = new Map() // id -> JSON que o banco tem
+  const timers = new Map()
+
+  async function sincronizar() {
+    if (!temBanco || aberta >= 0) return // com uma ficha aberta, não troca ela por baixo de quem está usando
+    try {
+      const remotas = (await baixar()).map(atualizar)
+      if (aberta >= 0) return
+      for (const r of remotas) enviadas.set(r.id, JSON.stringify(paraBanco(r)))
+      fichas = mesclar($state.snapshot(fichas), remotas, pendentes)
+      estadoBanco = 'ok'
+      sincronizou = true
+    } catch (e) {
+      console.error(e)
+      estadoBanco = 'erro'
+    }
+  }
+  sincronizar()
+  $effect(() => {
+    const t = setInterval(sincronizar, 15000)
+    return () => clearInterval(t)
+  })
+
+  // ficha salva (travada) que mudou sobe para o banco; editando ou em criação, só sobe no Salvar
+  $effect(() => {
+    if (!sincronizou) return
+    for (const f of fichas) {
+      if (!f.travada) continue
+      const json = JSON.stringify(paraBanco(f))
+      if (enviadas.get(f.id) !== json) agendar(f.id, json)
+    }
+  })
+  function agendar(id, json) {
+    if (!pendentes.has(id)) pendentes.add(id), guardarPendentes()
+    clearTimeout(timers.get(id))
+    timers.set(id, setTimeout(async () => {
+      try {
+        await enviar(JSON.parse(json))
+        enviadas.set(id, json)
+        const f = fichas.find((x) => x.id === id)
+        if (f) f.nuvem = true
+        if (!f || JSON.stringify(paraBanco(f)) === json) pendentes.delete(id), guardarPendentes()
+        estadoBanco = 'ok'
+      } catch (e) {
+        console.error(e)
+        estadoBanco = 'erro'
+        timers.set(id, setTimeout(() => agendar(id, json), 15000)) // tenta de novo; mudança nova cancela este
+      }
+    }, 800))
+  }
+
+  function criar() {
+    const f = novaFicha()
+    fichas.push(f)
+    location.hash = '/' + f.id
+  }
+
+  // sair de uma ficha ainda em criação (nunca salva) pergunta se salva; "Não salvar" descarta a ficha
+  let destino = $state(null) // hash para onde ia quando a pergunta abriu
+  let pergunta = $state()
+  $effect(() => {
+    if (destino !== null && !pergunta.open) pergunta.showModal()
+  })
+  function mudouHash() {
+    const novo = location.hash.slice(2)
+    if (novo !== id && fichas[aberta]?.nova) {
+      history.replaceState(null, '', '#/' + id) // fica na ficha até responder
+      destino = novo
+    } else {
+      id = novo
+      if (!novo) sincronizar() // voltou para a lista: pega o que mudou em outro aparelho
+    }
+  }
+  // Editar guarda uma cópia da ficha salva; Cancelar volta para ela.
+  // shortcut: a cópia fica só na memória, recarregar a página no meio da edição perde o Cancelar
+  let copia = $state(null)
+  const podeCancelar = $derived(copia?.id === fichas[aberta]?.id)
+  function editar() {
+    copia = $state.snapshot(fichas[aberta])
+    fichas[aberta].travada = false
+  }
+  function cancelar() {
+    const mudou = JSON.stringify(copia) !== JSON.stringify($state.snapshot(fichas[aberta]))
+    if (mudou && !confirm('Descartar as alterações feitas desde que clicou em Editar?')) return
+    fichas[aberta] = copia
+    copia = null
+  }
+  function salvar() {
+    const f = fichas[aberta]
+    // subir Instinto gasta a liberação da última mutação
+    if (copia && INSTINTOS.some((n) => f.instintos[n] > copia.instintos[n])) f.instintoLiberado = false
+    copia = null
+    if (f.criacao) encerrarCriacao(f)
+    Object.assign(f, { travada: true, nova: false, escrita: false })
+  }
+  function responder(opcao) {
+    const ir = destino
+    pergunta.close()
+    if (opcao === 'ficar') return
+    if (opcao === 'salvar') salvar()
+    else fichas.splice(aberta, 1)
+    location.hash = '/' + ir
+  }
+
+  async function excluir(i) {
+    const f = fichas[i]
+    if (!confirm(`Excluir a ficha "${f.nome || 'Sem nome'}"? Isso não pode ser desfeito.`)) return
+    if (temBanco && f.nuvem) {
+      try {
+        await apagar(f.id)
+      } catch (e) {
+        alert(`Não deu para excluir no banco, a ficha continua. (${e.message})`)
+        return
+      }
+    }
+    clearTimeout(timers.get(f.id))
+    if (pendentes.delete(f.id)) guardarPendentes()
+    fichas.splice(fichas.findIndex((x) => x.id === f.id), 1)
+  }
+</script>
+
+<!-- outra aba salvou: recarrega para não sobrescrever com dados velhos -->
+<svelte:window
+  onhashchange={mudouHash}
+  onfocus={sincronizar}
+  onstorage={(e) => e.key === CHAVE && (fichas = ler(e.newValue))}
+/>
+
+{#if aberta >= 0}
+  <nav>
+    <a href="#/">← Todas as fichas</a>
+    {#if fichas[aberta].nova && !fichas[aberta].escrita}
+      <span class="acoes">
+        <small>Passo 2 de 2 · Instintos e Aptidões</small>
+        <button class="voltar" onclick={() => (fichas[aberta].escrita = true)}>← História</button>
+      </span>
+    {/if}
+    {#if painel}
+      <span class="acoes">
+        <small>✓ Ficha salva</small>
+        <button class="editar" onclick={editar}>Editar</button>
+      </span>
+    {:else}
+      <span class="acoes">
+        {#if podeCancelar}<button class="voltar" onclick={cancelar}>Cancelar alterações</button>{/if}
+        <button class="salvar" onclick={salvar}>Salvar</button>
+      </span>
+    {/if}
+  </nav>
+  {#if fichas[aberta].escrita}
+    <Escrita bind:ficha={fichas[aberta]} />
+  {:else}
+    <Painel bind:ficha={fichas[aberta]} editando={!painel} />
+  {/if}
+{:else}
+  <main>
+    <h1>Fichas — Assimilação RPG</h1>
+    {#if usuario}
+      <p class="conta">{usuario.email} · <button class="link" onclick={onsair}>Sair</button></p>
+    {/if}
+    <button class="nova" onclick={criar}>+ Nova ficha</button>
+    {#if estadoBanco !== 'ok'}
+      <p class="banco {estadoBanco}">
+        {#if estadoBanco === 'local'}Fichas salvas só neste navegador (banco não configurado).
+        {:else if estadoBanco === 'carregando'}Carregando as suas fichas…
+        {:else}Sem conexão com o banco: as mudanças ficam neste navegador e sobem quando a conexão voltar.{/if}
+      </p>
+    {/if}
+    {#each fichas as f, i (f.id)}
+      <article>
+        <a href="#/{f.id}">
+          <span class="retrato">{#if f.foto}<img src={f.foto} alt="" />{:else}{(f.nome || '?').trim()[0]}{/if}</span>
+          <span class="texto">
+            <strong>{f.nome || 'Sem nome'}</strong>
+            <small>{[f.ocupacao, f.geracao].filter(Boolean).join(' · ') || 'Sem ocupação'}</small>
+          </span>
+        </a>
+        <button class="excluir" onclick={() => excluir(i)}>Excluir</button>
+      </article>
+    {:else}
+      <p>Nenhuma ficha ainda. Crie a primeira!</p>
+    {/each}
+  </main>
+{/if}
+
+<dialog bind:this={pergunta} onclose={() => (destino = null)}>
+  <h2>Salvar a ficha nova?</h2>
+  <p>Se não salvar, o personagem em criação é descartado.</p>
+  <div>
+    <button class="salvar" onclick={() => responder('salvar')}>Salvar</button>
+    <button class="nao" onclick={() => responder('descartar')}>Não salvar</button>
+    <button class="voltar" onclick={() => responder('ficar')}>Continuar criando</button>
+  </div>
+</dialog>
+
+<style>
+  nav {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 14px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  nav a {
+    font-weight: 600;
+  }
+  .acoes {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+  }
+  .salvar,
+  .editar {
+    border-radius: 4px;
+    padding: 6px 16px;
+    font-weight: 600;
+  }
+  .salvar {
+    background: var(--vermelho);
+    color: #fff;
+    border: 0;
+  }
+  .editar {
+    background: none;
+    border: 1px solid var(--vermelho);
+    color: var(--vermelho);
+  }
+  nav :is(a, small) {
+    color: #ece6df;
+  }
+  .voltar {
+    background: none;
+    border: 1px solid #3a3532;
+    border-radius: 4px;
+    padding: 6px 14px;
+    color: #ece6df;
+  }
+  dialog {
+    background: #262322;
+    color: #ece6df;
+    border: 1px solid #3a3532;
+    border-radius: 10px;
+    padding: 20px 24px;
+    max-width: 380px;
+  }
+  dialog::backdrop {
+    background: #000a;
+  }
+  dialog h2 {
+    color: #d9a066;
+  }
+  dialog p {
+    color: #9a8f85;
+  }
+  dialog div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .nao {
+    background: none;
+    border: 1px solid #e05d52;
+    border-radius: 4px;
+    padding: 6px 16px;
+    color: #e05d52;
+    font-weight: 600;
+  }
+  /* lista de fichas, no mesmo visual do painel */
+  main {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 28px 16px;
+    color: #ece6df;
+    display: grid;
+    gap: 10px;
+  }
+  main h1 {
+    font-size: 2rem;
+    color: #d9a066;
+  }
+  .nova {
+    justify-self: start;
+    margin-bottom: 8px;
+    background: var(--vermelho);
+    color: #fff;
+    border: 0;
+    border-radius: 4px;
+    padding: 8px 18px;
+    font-weight: 600;
+  }
+  article {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: #262322;
+    border: 1px solid #3a3532;
+    border-radius: 8px;
+    padding: 10px 14px;
+  }
+  article:hover {
+    border-color: #d9a066;
+  }
+  article a {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: inherit;
+    text-decoration: none;
+  }
+  .retrato {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: #1b1918;
+    border: 1px solid #3a3532;
+    font: 600 1.4rem var(--titulo);
+    color: #9a8f85;
+  }
+  .retrato img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .texto {
+    display: grid;
+  }
+  .texto small {
+    color: #9a8f85;
+  }
+  .excluir {
+    background: none;
+    border: 1px solid #3a3532;
+    border-radius: 4px;
+    padding: 4px 12px;
+    color: #9a8f85;
+  }
+  .excluir:hover {
+    border-color: #e05d52;
+    color: #e05d52;
+  }
+  .conta {
+    margin: -6px 0 0;
+    font-size: 0.85rem;
+    color: #9a8f85;
+  }
+  .link {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: #d9a066;
+    text-decoration: underline;
+  }
+  .banco {
+    margin: 0 0 4px;
+    font-size: 0.82rem;
+  }
+  .banco.erro {
+    color: #e05d52;
+  }
+  main > p {
+    color: #9a8f85;
+  }
+  .editar {
+    border-color: #d9a066 !important;
+    color: #d9a066 !important;
+  }
+</style>

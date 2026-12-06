@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Adaptação: a mesma cabeça de cervo do botão de rolar (desenho próprio do site) -->
+  <g fill="none" stroke="#6fa8dc" stroke-width="2.4" stroke-linecap="round">
+    <path d="M20 21C18 14 14 10 9 5M15.5 12.5 9 11.5M18 16 14.5 8.5" />
+    <path d="M28 21C30 14 34 10 39 5M32.5 12.5 39 11.5M30 16 33.5 8.5" />
+  </g>
+  <path fill="#6fa8dc" d="M24 19c-5 0-7.5 4-6 9.5l4 12.5q2 3.5 4 0l4-12.5c1.5-5.5-1-9.5-6-9.5Z" />
+  <path fill="#6fa8dc" d="M18.5 23 10.5 19.5l6 6.5ZM29.5 23l8-3.5-6 6.5Z" />
+</svg>
