@@ -33,4 +33,8 @@ Sem o `.env.local`, o site funciona do mesmo jeito, mas guarda as fichas só no 
 | `npm run dev` | site em modo de desenvolvimento |
 | `npm test` | testes das regras e da sincronização |
 | `npm run build` | gera o site em `dist/` |
-| `npm run publicar` | testa, gera e publica no Netlify (precisa de `npx netlify login` uma vez) |
+
+## Publicar
+
+O deploy é automático: cada push na branch `main` faz o Netlify rodar os testes, gerar o site e publicar
+(configuração em `netlify.toml`). Se algum teste falhar, o site no ar não muda.

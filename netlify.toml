@@ -1,0 +1,11 @@
+# Deploy automático: o Netlify roda isto a cada push na branch main do GitHub.
+# Se um teste falhar, o deploy para e o site no ar continua o mesmo.
+[build]
+  command = "npm test && npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+  # Chave publishable: é pública por natureza (vai dentro do JS do site). Quem protege as fichas é o RLS do supabase.sql.
+  VITE_SUPABASE_URL = "https://mrtcyackelqezphohqyu.supabase.co"
+  VITE_SUPABASE_ANON_KEY = "sb_publishable_pWVT8RqNUp1NZMOz2IME5w_xH4UXaI2"
