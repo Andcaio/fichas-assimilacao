@@ -257,7 +257,7 @@
 
 <div class="painel">
   <!-- coluna 1: quem é, Instintos e recursos -->
-  <section>
+  <section class="quem">
     <header class="identidade">
       {#if editando}
         <div class="foto">
@@ -313,7 +313,10 @@
         {#if ficha.instintoLiberado}<b class="liberado">liberado pela última Assimilação</b>{:else}só depois de um Teste de Assimilação{/if}
       </p>
     {/if}
+  </section>
 
+  <!-- ainda na coluna 1; no celular desce para baixo das Aptidões -->
+  <section class="cabo-area">
     <!-- Cabo de Guerra igual ao da ficha: os Níveis se digitam no círculo, os pontos se gastam com um clique -->
     <h3 class="grupo">Cabo de Guerra</h3>
     <div class="papel cabo"><CaboDeGuerra bind:ficha /></div>
@@ -348,7 +351,7 @@
   </section>
 
   <!-- coluna 2: Aptidões aprendidas -->
-  <section>
+  <section class="apt">
     <h2>Aptidões</h2>
     {#if editando}
       <p class="conta">
@@ -371,7 +374,7 @@
   </section>
 
   <!-- coluna 3: abas -->
-  <section>
+  <section class="lado">
     <div class="abas" role="tablist">
       {#each ABAS as a}
         <button role="tab" aria-selected={aba === a} class:ativa={aba === a} onclick={() => (aba = a)}>{a}</button>
@@ -673,8 +676,25 @@
     padding: 8px 16px 40px;
     display: grid;
     grid-template-columns: 400px 1fr 1.3fr;
-    gap: 28px;
+    /* coluna 1 em duas partes (quem + cabo); a 2ª linha fica com a sobra, para o cabo colar logo abaixo */
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'quem apt lado'
+      'cabo apt lado';
+    gap: 0 28px;
     color: var(--texto);
+  }
+  .quem {
+    grid-area: quem;
+  }
+  .cabo-area {
+    grid-area: cabo;
+  }
+  .apt {
+    grid-area: apt;
+  }
+  .lado {
+    grid-area: lado;
   }
   section {
     min-width: 0;
@@ -1480,8 +1500,12 @@
     margin: 8px 0 0;
   }
   @media (max-width: 980px) {
+    /* uma coluna: o Cabo de Guerra vem depois das Aptidões */
     .painel {
       grid-template-columns: 1fr;
+      grid-template-rows: none;
+      grid-template-areas: 'quem' 'apt' 'cabo' 'lado';
+      gap: 28px;
     }
   }
 </style>
