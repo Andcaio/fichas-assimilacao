@@ -19,7 +19,7 @@
       niveis: ['Laceração', 'Ferimentos'],
       cor: '#b4683b',
       gota: '#2b65a6',
-      efeitos: ['Menos ✸ em todos os testes']
+      efeitos: ['Menos *A em todos os testes']
     },
     {
       aviso: 'Dano dessa gravidade não regenera naturalmente. Será necessário tratamento médico',
@@ -27,12 +27,22 @@
       cor: '#6e2222',
       gota: '#1d2f6e',
       efeitos: [
-        'Incapaz de agir, mas mantém a consciência. Menos ✸✸ em todos os testes.',
-        'Inconsciente. Qualquer Ação com teste exige ΨΨ para ativar.'
+        'Incapaz de agir, mas mantém a consciência. Menos *A*A em todos os testes.',
+        'Inconsciente. Qualquer Ação com teste exige *B*B para ativar.'
       ]
     }
   ]
+
+  // *A, *B, *C nos textos viram os ícones de Sucesso, Adaptação e Pressão (os mesmos da rolagem)
+  const SIMBOLO = { A: ['sucesso', 'Sucesso', '✸'], B: ['adaptacao', 'Adaptação', '⟲'], C: ['pressao', 'Pressão', '✖'] }
+  let icones = $state(true)
 </script>
+
+{#snippet texto(t)}
+  {#each t.split(/\*([ABC])/) as parte, i}
+    {#if i % 2 === 0}{parte}{:else if icones}<img class="icone" src="./simbolos/{SIMBOLO[parte][0]}.svg" alt={SIMBOLO[parte][1]} title={SIMBOLO[parte][1]} onerror={() => (icones = false)} />{:else}<span title={SIMBOLO[parte][1]}>{SIMBOLO[parte][2]}</span>{/if}
+  {/each}
+{/snippet}
 
 <div class="saude-topo">
   <span class="total" title="Pontos de Saúde por nível">{porNivel}</span>
@@ -67,7 +77,7 @@
       </div>
     {/each}
     {#each g.efeitos ?? [] as efeito}
-      <p class="efeito">{efeito}</p>
+      <p class="efeito">{@render texto(efeito)}</p>
     {/each}
   </div>
 {/each}
@@ -167,6 +177,16 @@
     font-size: 0.78rem;
     margin: 0;
     padding: 4px;
+  }
+  .icone {
+    width: 1.35em;
+    height: 1.35em;
+    padding: 2px;
+    margin: 0 1px;
+    vertical-align: -0.4em;
+    /* fundo escuro: o azul da Adaptação some no vermelho dos avisos */
+    background: #0008;
+    border-radius: 50%;
   }
   .efeito:only-of-type {
     grid-column: span 2;
