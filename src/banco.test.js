@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mesclar, paraBanco, temBanco } from './banco.js'
+import { mesclar, paraBanco, temBanco, nomeDe, traduzir } from './banco.js'
 
 const ficha = (id, nome, extra = {}) => ({ id, nome, ...extra })
 
@@ -34,4 +34,15 @@ test('banco: junta as fichas daqui com as do banco', () => {
       ['g', 'Gil de outro aparelho', true]
     ]
   )
+})
+
+test('nomeDe: nome do perfil, senão o começo do e-mail', () => {
+  assert.equal(nomeDe({ email: 'ana@x.com', user_metadata: { nome: 'Aninha' } }), 'Aninha')
+  assert.equal(nomeDe({ email: 'ana@x.com', user_metadata: {} }), 'ana')
+  assert.equal(nomeDe(null), '')
+})
+
+test('traduzir: erros do Supabase em português, o resto passa como veio', () => {
+  assert.equal(traduzir({ message: 'Invalid login credentials' }), 'E-mail ou senha incorretos.')
+  assert.equal(traduzir({ message: 'Código de campanha não encontrado' }), 'Código de campanha não encontrado')
 })

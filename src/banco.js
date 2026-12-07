@@ -13,7 +13,8 @@ const ok = ({ data, error }) => {
   return data
 }
 
-export const baixar = async () => ok(await supabase.from('fichas').select('dados')).map((linha) => linha.dados)
+// só as do dono: o mestre também enxerga as fichas da mesa, mas elas não entram na lista dele
+export const baixar = async (dono) => ok(await supabase.from('fichas').select('dados').eq('dono', dono)).map((linha) => linha.dados)
 export const enviar = async (dados) => ok(await supabase.from('fichas').upsert({ id: dados.id, dados })) // dono = quem está logado
 export const apagar = async (id) => ok(await supabase.from('fichas').delete().eq('id', id))
 
@@ -24,6 +25,48 @@ export const entrar = async (email, senha) => ok(await supabase.auth.signInWithP
 export const cadastrar = async (email, senha) =>
   ok(await supabase.auth.signUp({ email, password: senha, options: { emailRedirectTo: location.origin + location.pathname } }))
 export const sair = () => supabase.auth.signOut()
+
+// perfil: o nome fica nos dados da conta e é copiado para as mesas, onde os outros o veem
+export const nomeDe = (usuario) => usuario?.user_metadata?.nome || usuario?.email?.split('@')[0] || ''
+export async function mudarNome(nome, id) {
+  ok(await supabase.auth.updateUser({ data: { nome } }))
+  ok(await supabase.from('campanha_jogadores').update({ nome }).eq('jogador', id))
+  ok(await supabase.from('campanhas').update({ mestre_nome: nome }).eq('mestre', id))
+}
+export const mudarSenha = async (senha) => ok(await supabase.auth.updateUser({ password: senha }))
+export async function excluirConta() {
+  ok(await supabase.rpc('excluir_conta'))
+  await supabase.auth.signOut({ scope: 'local' }) // a conta já não existe; só limpa a sessão daqui
+}
+
+// campanhas (as regras de quem vê o quê estão no supabase.sql)
+export const campanhas = async () =>
+  ok(await supabase.from('campanhas').select('*, campanha_jogadores(jogador, nome, ficha)').order('criada'))
+export const criarCampanha = async (nome, mestre_nome) =>
+  ok(await supabase.from('campanhas').insert({ nome, mestre_nome }).select().single())
+export const entrarCampanha = async (codigo, nome, ficha) =>
+  ok(await supabase.rpc('entrar_campanha', { cod: codigo, nome_jogador: nome, ficha_id: ficha || null }))
+export const escolherFicha = async (campanha, jogador, ficha) =>
+  ok(await supabase.from('campanha_jogadores').update({ ficha: ficha || null }).eq('campanha', campanha).eq('jogador', jogador))
+export const tirarDaMesa = async (campanha, jogador) =>
+  ok(await supabase.from('campanha_jogadores').delete().eq('campanha', campanha).eq('jogador', jogador))
+export const apagarCampanha = async (id) => ok(await supabase.from('campanhas').delete().eq('id', id))
+// fichas que o mestre pode ler (as escolhidas na mesa dele)
+export const fichasDaMesa = async (ids) =>
+  ids.length ? ok(await supabase.from('fichas').select('dados').in('id', ids)).map((l) => l.dados) : []
+
+// mensagens do Supabase em português
+const ERROS = [
+  [/invalid login credentials/i, 'E-mail ou senha incorretos.'],
+  [/email not confirmed/i, 'Confirme o seu e-mail pelo link que enviamos antes de entrar.'],
+  [/already registered|already exists/i, 'Já existe uma conta com esse e-mail. Use Entrar.'],
+  [/at least 6|weak password/i, 'A senha precisa ter pelo menos 6 caracteres.'],
+  [/should be different/i, 'A senha nova precisa ser diferente da atual.'],
+  [/rate limit/i, 'Muitas tentativas seguidas. Espere um pouco e tente de novo.'],
+  [/invalid.*email|email.*invalid/i, 'Esse e-mail não parece válido.'],
+  [/fetch|network/i, 'Sem conexão com o servidor. Confira a internet.']
+]
+export const traduzir = (e) => ERROS.find(([re]) => re.test(e?.message ?? ''))?.[1] ?? e?.message ?? 'Algo deu errado.'
 
 // O que vai para o banco: tudo menos o que é só deste navegador
 // (travada = se está no modo de jogo ou editando aqui; nuvem = já esteve no banco)

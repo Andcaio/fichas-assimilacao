@@ -23,3 +23,89 @@ create policy "dono le" on public.fichas for select to authenticated using (dono
 create policy "dono cria" on public.fichas for insert to authenticated with check (dono = auth.uid());
 create policy "dono edita" on public.fichas for update to authenticated using (dono = auth.uid()) with check (dono = auth.uid());
 create policy "dono exclui" on public.fichas for delete to authenticated using (dono = auth.uid());
+
+-- ===== Campanhas =====
+-- O mestre cria a campanha e passa o código. O jogador entra com o código e escolhe uma ficha sua.
+-- O mestre lê (sem editar) as fichas escolhidas na mesa; os jogadores veem quem está na mesa, mas não as fichas dos outros.
+create table if not exists public.campanhas (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null check (length(trim(nome)) between 1 and 80),
+  codigo text not null unique default upper(substr(md5(random()::text || clock_timestamp()::text), 1, 6)),
+  mestre uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  mestre_nome text not null default '',
+  criada timestamptz not null default now()
+);
+create table if not exists public.campanha_jogadores (
+  campanha uuid not null references public.campanhas (id) on delete cascade,
+  jogador uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  nome text not null default '',
+  ficha text references public.fichas (id) on delete set null,
+  primary key (campanha, jogador)
+);
+
+-- Funções de apoio das regras (security definer: consultam sem cair nas próprias regras, evitando laço)
+create or replace function public.eh_mestre(c uuid) returns boolean language sql stable security definer set search_path = '' as
+  $$ select exists (select 1 from public.campanhas where id = c and mestre = auth.uid()) $$;
+create or replace function public.eh_jogador(c uuid) returns boolean language sql stable security definer set search_path = '' as
+  $$ select exists (select 1 from public.campanha_jogadores where campanha = c and jogador = auth.uid()) $$;
+create or replace function public.minha_ficha(f text) returns boolean language sql stable security definer set search_path = '' as
+  $$ select exists (select 1 from public.fichas where id = f and dono = auth.uid()) $$;
+create or replace function public.ficha_na_minha_mesa(f text) returns boolean language sql stable security definer set search_path = '' as
+  $$ select exists (select 1 from public.campanha_jogadores j join public.campanhas c on c.id = j.campanha
+                    where j.ficha = f and c.mestre = auth.uid()) $$;
+
+-- Entrar pelo código (o jogador não enxerga a campanha antes de entrar, por isso é uma função)
+create or replace function public.entrar_campanha(cod text, nome_jogador text, ficha_id text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare c uuid;
+begin
+  if auth.uid() is null then raise exception 'Entre na sua conta primeiro'; end if;
+  select id into c from public.campanhas where codigo = upper(trim(cod));
+  if c is null then raise exception 'Código de campanha não encontrado'; end if;
+  if ficha_id is not null and not public.minha_ficha(ficha_id) then raise exception 'Ficha não encontrada na sua conta'; end if;
+  insert into public.campanha_jogadores (campanha, jogador, nome, ficha)
+    values (c, auth.uid(), coalesce(nome_jogador, ''), ficha_id)
+    on conflict (campanha, jogador) do update set nome = excluded.nome, ficha = excluded.ficha;
+  return c;
+end $$;
+
+-- Excluir a própria conta: apaga também as fichas, campanhas e participações (on delete cascade)
+create or replace function public.excluir_conta() returns void language sql security definer set search_path = '' as
+  $$ delete from auth.users where id = auth.uid() $$;
+
+revoke all on function public.eh_mestre(uuid), public.eh_jogador(uuid), public.minha_ficha(text),
+  public.ficha_na_minha_mesa(text), public.entrar_campanha(text, text, text), public.excluir_conta() from public, anon;
+grant execute on function public.eh_mestre(uuid), public.eh_jogador(uuid), public.minha_ficha(text),
+  public.ficha_na_minha_mesa(text), public.entrar_campanha(text, text, text), public.excluir_conta() to authenticated;
+
+revoke all on public.campanhas, public.campanha_jogadores from anon;
+revoke all on public.campanhas, public.campanha_jogadores from authenticated;
+grant select, insert, delete on public.campanhas to authenticated;
+grant update (nome, mestre_nome) on public.campanhas to authenticated;
+grant select, delete on public.campanha_jogadores to authenticated;
+grant update (nome, ficha) on public.campanha_jogadores to authenticated; -- entrar só pela função
+alter table public.campanhas enable row level security;
+alter table public.campanha_jogadores enable row level security;
+
+drop policy if exists "mesa le" on public.campanhas;
+drop policy if exists "mestre cria" on public.campanhas;
+drop policy if exists "mestre edita" on public.campanhas;
+drop policy if exists "mestre exclui" on public.campanhas;
+create policy "mesa le" on public.campanhas for select to authenticated using (mestre = auth.uid() or public.eh_jogador(id));
+create policy "mestre cria" on public.campanhas for insert to authenticated with check (mestre = auth.uid());
+create policy "mestre edita" on public.campanhas for update to authenticated using (mestre = auth.uid()) with check (mestre = auth.uid());
+create policy "mestre exclui" on public.campanhas for delete to authenticated using (mestre = auth.uid());
+
+drop policy if exists "mesa le" on public.campanha_jogadores;
+drop policy if exists "jogador edita" on public.campanha_jogadores;
+drop policy if exists "jogador sai ou mestre tira" on public.campanha_jogadores;
+create policy "mesa le" on public.campanha_jogadores for select to authenticated
+  using (jogador = auth.uid() or public.eh_mestre(campanha) or public.eh_jogador(campanha));
+create policy "jogador edita" on public.campanha_jogadores for update to authenticated
+  using (jogador = auth.uid()) with check (jogador = auth.uid() and (ficha is null or public.minha_ficha(ficha)));
+create policy "jogador sai ou mestre tira" on public.campanha_jogadores for delete to authenticated
+  using (jogador = auth.uid() or public.eh_mestre(campanha));
+
+-- O mestre lê as fichas que os jogadores escolheram nas campanhas dele (editar continua só com o dono)
+drop policy if exists "mestre le" on public.fichas;
+create policy "mestre le" on public.fichas for select to authenticated using (public.ficha_na_minha_mesa(id));

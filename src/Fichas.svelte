@@ -1,6 +1,9 @@
 <script>
   import Painel from './Painel.svelte'
   import Escrita from './Escrita.svelte'
+  import Topo from './Topo.svelte'
+  import Campanhas from './Campanhas.svelte'
+  import Perfil from './Perfil.svelte'
   import { novaFicha, atualizar, encerrarCriacao, INSTINTOS } from './regras.js'
   import { temBanco, baixar, enviar, apagar, paraBanco, mesclar } from './banco.js'
 
@@ -25,7 +28,7 @@
     }
   })
 
-  // rotas por hash: #/ = lista, #/<id> = ficha aberta
+  // rotas por hash: #/ = lista, #/<id> = ficha aberta, #/campanhas…, #/perfil
   let id = $state(location.hash.slice(2))
   const aberta = $derived(fichas.findIndex((f) => f.id === id))
   // o site todo usa o visual escuro do painel; a ficha aberta fica salva (modo de jogo) ou editando
@@ -43,7 +46,7 @@
   async function sincronizar() {
     if (!temBanco || aberta >= 0) return // com uma ficha aberta, não troca ela por baixo de quem está usando
     try {
-      const remotas = (await baixar()).map(atualizar)
+      const remotas = (await baixar(usuario.id)).map(atualizar)
       if (aberta >= 0) return
       for (const r of remotas) enviadas.set(r.id, JSON.stringify(paraBanco(r)))
       fichas = mesclar($state.snapshot(fichas), remotas, pendentes)
@@ -191,12 +194,17 @@
   {:else}
     <Painel bind:ficha={fichas[aberta]} editando={!painel} />
   {/if}
+{:else if usuario && id.startsWith('campanhas')}
+  <!-- lendo a ficha de um jogador (campanhas/<id>/<ficha>), a tela tem a barra dela -->
+  {#if id.split('/').length < 3}<Topo rota={id} {usuario} />{/if}
+  <Campanhas {usuario} {fichas} rota={id} />
+{:else if usuario && id === 'perfil'}
+  <Topo rota={id} {usuario} />
+  <Perfil {usuario} {onsair} chave={CHAVE} />
 {:else}
+  <Topo rota="" {usuario} />
   <main>
-    <h1>Fichas — Assimilação RPG</h1>
-    {#if usuario}
-      <p class="conta">{usuario.email} · <button class="link" onclick={onsair}>Sair</button></p>
-    {/if}
+    <h1>Minhas fichas</h1>
     <button class="nova" onclick={criar}>+ Nova ficha</button>
     {#if estadoBanco !== 'ok'}
       <p class="banco {estadoBanco}">
@@ -383,18 +391,6 @@
   .excluir:hover {
     border-color: #e05d52;
     color: #e05d52;
-  }
-  .conta {
-    margin: -6px 0 0;
-    font-size: 0.85rem;
-    color: #9a8f85;
-  }
-  .link {
-    background: none;
-    border: 0;
-    padding: 0;
-    color: #d9a066;
-    text-decoration: underline;
   }
   .banco {
     margin: 0 0 4px;

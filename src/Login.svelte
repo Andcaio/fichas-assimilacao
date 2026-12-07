@@ -1,5 +1,5 @@
 <script>
-  import { entrar, cadastrar } from './banco.js'
+  import { entrar, cadastrar, traduzir } from './banco.js'
 
   let modo = $state('entrar') // 'entrar' | 'criar'
   let email = $state('')
@@ -8,18 +8,6 @@
   let erro = $state('')
   let aviso = $state('')
   let enviando = $state(false)
-
-  // mensagens do Supabase Auth em português
-  const ERROS = [
-    [/invalid login credentials/i, 'E-mail ou senha incorretos.'],
-    [/email not confirmed/i, 'Confirme o seu e-mail pelo link que enviamos antes de entrar.'],
-    [/already registered|already exists/i, 'Já existe uma conta com esse e-mail. Use Entrar.'],
-    [/at least 6|weak password/i, 'A senha precisa ter pelo menos 6 caracteres.'],
-    [/rate limit/i, 'Muitas tentativas seguidas. Espere um pouco e tente de novo.'],
-    [/invalid.*email|email.*invalid/i, 'Esse e-mail não parece válido.'],
-    [/fetch|network/i, 'Sem conexão com o servidor. Confira a internet.']
-  ]
-  const traduzir = (e) => ERROS.find(([re]) => re.test(e?.message ?? ''))?.[1] ?? e?.message ?? 'Algo deu errado.'
 
   async function enviar(e) {
     e.preventDefault()
