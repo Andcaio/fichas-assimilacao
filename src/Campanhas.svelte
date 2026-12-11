@@ -5,6 +5,7 @@
   import Conflito from './Conflito.svelte'
   import Npc from './Npc.svelte'
   import ChatMesa from './ChatMesa.svelte'
+  import Anotacoes from './Anotacoes.svelte'
   import { atualizar } from './regras.js'
   import * as banco from './banco.js'
 
@@ -13,7 +14,7 @@
   // fichas = as fichas desta conta (para escolher qual levar para a mesa)
   let { usuario, fichas, rota } = $props()
   const partes = $derived(rota.split('/'))
-  const sub = $derived(['conflitos', 'npcs'].includes(partes[2]) ? partes[2] : '')
+  const sub = $derived(['conflitos', 'npcs', 'anotacoes'].includes(partes[2]) ? partes[2] : '')
   const fichaVista = $derived(sub ? '' : partes[2])
   const eu = usuario.id
 
@@ -101,11 +102,10 @@
   <nav class="abas">
     <a class="voltar" href="#/campanhas">← Campanhas</a>
     <span class="lista-abas" aria-label="Partes da campanha">
-      {#if souMestre}
-        {#each [['', 'Campanha'], ['conflitos', 'Conflitos'], ['npcs', 'NPCs']] as [s, rotulo]}
-          <a href="#/campanhas/{aberta.id}{s ? '/' + s : ''}" class:atual={sub === s} aria-current={sub === s ? 'page' : undefined}>{rotulo}</a>
-        {/each}
-      {/if}
+      <!-- Conflitos e NPCs só para o Assimilador; Anotações para todos (cada um vê só as suas) -->
+      {#each souMestre ? [['', 'Campanha'], ['conflitos', 'Conflitos'], ['npcs', 'NPCs'], ['anotacoes', 'Anotações']] : [['', 'Campanha'], ['anotacoes', 'Anotações']] as [s, rotulo]}
+        <a href="#/campanhas/{aberta.id}{s ? '/' + s : ''}" class:atual={sub === s} aria-current={sub === s ? 'page' : undefined}>{rotulo}</a>
+      {/each}
       <button class="chat-botao" class:atual={chatAberto} aria-pressed={chatAberto} onclick={() => (chatAberto = !chatAberto)}>Chat de rolagens</button>
       {#if souMestre}<small>Conflitos e NPCs: só você vê</small>{/if}
     </span>
@@ -139,6 +139,8 @@
       {@render abas()}
       {#if !sub}
         <Campanha campanha={aberta} {usuario} {minhas} onmudou={carregar} />
+      {:else if sub === 'anotacoes'}
+        {#key aberta.id}<Anotacoes campanha={aberta} {usuario} />{/key}
       {:else if souMestre}
         <Material campanha={aberta} tabela={sub} />
       {:else}

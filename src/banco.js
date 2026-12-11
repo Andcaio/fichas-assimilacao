@@ -59,6 +59,12 @@ export const listarMaterial = async (tabela, campanha) =>
 export const salvarMaterial = async (tabela, campanha, id, dados) =>
   ok(await supabase.from(tabela).upsert({ id, campanha, dados, atualizado: new Date().toISOString() }))
 export const apagarMaterial = async (tabela, id) => ok(await supabase.from(tabela).delete().eq('id', id))
+// anotações: uma por pessoa e campanha; o banco só entrega a de quem escreveu
+export const minhaAnotacao = async (campanha) =>
+  ok(await supabase.from('anotacoes').select('texto').eq('campanha', campanha).maybeSingle())?.texto ?? ''
+export const salvarAnotacao = async (campanha, autor, texto) =>
+  ok(await supabase.from('anotacoes').upsert({ campanha, autor, texto, atualizado: new Date().toISOString() }))
+
 // chat de rolagens da campanha: as últimas, da mais antiga para a mais nova
 export const rolagens = async (campanha) =>
   ok(await supabase.from('rolagens').select('*').eq('campanha', campanha).order('criada', { ascending: false }).limit(60)).reverse()

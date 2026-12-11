@@ -179,3 +179,20 @@ do $$ begin
   alter publication supabase_realtime add table public.rolagens;
 exception when duplicate_object then null;
 end $$;
+
+-- ===== Anotações da campanha =====
+-- Cada pessoa da mesa (Assimilador ou jogador) tem um bloco de notas por campanha que só ela lê.
+create table if not exists public.anotacoes (
+  campanha uuid not null references public.campanhas (id) on delete cascade,
+  autor uuid not null default auth.uid() references auth.users on delete cascade,
+  texto text not null default '' check (length(texto) <= 50000),
+  atualizado timestamptz not null default now(),
+  primary key (campanha, autor)
+);
+revoke all on public.anotacoes from anon;
+grant select, insert, update, delete on public.anotacoes to authenticated;
+alter table public.anotacoes enable row level security;
+drop policy if exists "so quem escreveu" on public.anotacoes;
+create policy "so quem escreveu" on public.anotacoes for all to authenticated
+  using (autor = auth.uid())
+  with check (autor = auth.uid() and (public.eh_mestre(campanha) or public.eh_jogador(campanha)));

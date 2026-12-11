@@ -183,15 +183,16 @@
   }
   .dado {
     position: relative;
-    min-width: 38px;
-    height: 38px;
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
     display: inline-flex;
     flex-wrap: wrap;
     align-content: center;
     align-items: center;
     justify-content: center;
     gap: 1px;
-    padding: 9px 4px 2px;
+    padding: 9px 3px 2px;
     border: 2px solid #3a3532;
     border-radius: 6px;
     background: #1b1918;
@@ -202,8 +203,9 @@
   }
   .dado.d12 {
     border-radius: 50%;
-    min-width: 44px;
-    height: 44px;
+    width: 50px;
+    height: 50px;
+    padding: 11px 7px 4px;
   }
   .dado.mantido {
     opacity: 1;
@@ -217,9 +219,13 @@
     font-size: 0.5rem;
     color: #9a8f85;
   }
+  .dado.d12 small {
+    left: 50%;
+    transform: translateX(-50%);
+  }
   .dado img {
-    width: 17px;
-    height: 17px;
+    width: 15px;
+    height: 15px;
   }
   .nada {
     color: #6b625b;
