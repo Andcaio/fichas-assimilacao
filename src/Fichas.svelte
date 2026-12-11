@@ -4,6 +4,8 @@
   import Topo from './Topo.svelte'
   import Campanhas from './Campanhas.svelte'
   import Perfil from './Perfil.svelte'
+  import Inicio from './Inicio.svelte'
+  import { lembrar } from './recentes.js'
   import { novaFicha, atualizar, encerrarCriacao, INSTINTOS } from './regras.js'
   import { temBanco, baixar, enviar, apagar, paraBanco, mesclar } from './banco.js'
 
@@ -28,8 +30,19 @@
     }
   })
 
-  // rotas por hash: #/ = lista, #/<id> = ficha aberta, #/campanhas…, #/perfil
+  // rotas por hash: #/ = início, #/fichas = lista, #/<id> = ficha aberta, #/campanhas…, #/perfil
   let id = $state(location.hash.slice(2))
+
+  // fichas e campanhas abertas por último, para a tela Início (só neste navegador)
+  const RECENTES = CHAVE + ':recentes'
+  let recentes = $state(JSON.parse(localStorage.getItem(RECENTES) ?? '[]'))
+  function visitar(rota) {
+    const chave = rota.startsWith('campanhas/') ? 'c:' + rota.split('/')[1] : fichas.some((f) => f.id === rota) ? 'f:' + rota : null
+    if (!chave || recentes[0] === chave) return
+    recentes = lembrar(recentes, chave)
+    localStorage.setItem(RECENTES, JSON.stringify(recentes))
+  }
+  visitar(id)
   const aberta = $derived(fichas.findIndex((f) => f.id === id))
   // o site todo usa o visual escuro do painel; a ficha aberta fica salva (modo de jogo) ou editando
   const painel = $derived(aberta >= 0 && fichas[aberta].travada)
@@ -110,7 +123,8 @@
       destino = novo
     } else {
       id = novo
-      if (!novo) sincronizar() // voltou para a lista: pega o que mudou em outro aparelho
+      visitar(novo)
+      if (!novo || novo === 'fichas') sincronizar() // voltou para as listas: pega o que mudou em outro aparelho
     }
   }
   // Editar guarda uma cópia da ficha salva; Cancelar volta para ela.
@@ -170,7 +184,10 @@
 
 {#if aberta >= 0}
   <nav>
-    <a href="#/">← Todas as fichas</a>
+    <span class="acoes">
+      <a class="inicio" href="#/" title="Ir para o Início">⌂ Início</a>
+      <a href="#/fichas">← Todas as fichas</a>
+    </span>
     {#if fichas[aberta].nova && !fichas[aberta].escrita}
       <span class="acoes">
         <small>Passo 2 de 2 · Instintos e Aptidões</small>
@@ -201,8 +218,12 @@
 {:else if usuario && id === 'perfil'}
   <Topo rota={id} {usuario} />
   <Perfil {usuario} {onsair} chave={CHAVE} />
-{:else}
+{:else if id !== 'fichas'}
+  <!-- #/ (e ficha que não existe mais) cai no Início -->
   <Topo rota="" {usuario} />
+  <Inicio {usuario} {fichas} {recentes} oncriar={criar} />
+{:else}
+  <Topo rota="fichas" {usuario} />
   <main>
     <h1>Minhas fichas</h1>
     <button class="nova" onclick={criar}>+ Nova ficha</button>

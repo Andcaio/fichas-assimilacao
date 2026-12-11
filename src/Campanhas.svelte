@@ -111,7 +111,7 @@
 {#if partes[2]}
   <!-- ficha de um jogador, só para ler -->
   <nav class="barra">
-    <a href="#/campanhas/{partes[1]}">← {aberta?.nome ?? 'Campanha'}</a>
+    <span><a href="#/" title="Ir para o Início">⌂ Início</a> · <a href="#/campanhas/{partes[1]}">← {aberta?.nome ?? 'Campanha'}</a></span>
     <small>Ficha de {donoVista} · só leitura: o que mudar aqui não é salvo</small>
   </nav>
   {#if vista}

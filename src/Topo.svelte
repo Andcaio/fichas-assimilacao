@@ -4,18 +4,19 @@
   // barra do topo das telas iniciais; a ficha aberta tem a barra dela
   let { rota = '', usuario = null } = $props()
   const ABAS = [
-    ['', 'Fichas'],
+    ['', 'Início'],
+    ['fichas', 'Fichas'],
     ['campanhas', 'Campanhas'],
     ['perfil', 'Perfil']
   ]
-  // sem banco não há conta: só a aba Fichas
-  const abas = $derived(usuario ? ABAS : ABAS.slice(0, 1))
+  // sem banco não há conta: só Início e Fichas
+  const abas = $derived(usuario ? ABAS : ABAS.slice(0, 2))
   const ativa = $derived(rota.split('/')[0])
 </script>
 
 <header>
   <nav>
-    <span class="marca">Assimilação RPG</span>
+    <a class="marca" href="#/" title="Ir para o Início">Assimilação RPG</a>
     <span class="abas">
       {#each abas as [caminho, nome]}
         <a href="#/{caminho}" aria-current={ativa === caminho ? 'page' : undefined}>{nome}</a>
@@ -43,6 +44,7 @@
     font: 700 1.15rem var(--titulo);
     color: #d9a066;
     padding: 12px 0;
+    text-decoration: none;
   }
   .abas {
     display: flex;
@@ -75,7 +77,9 @@
     color: #d9a066;
   }
   @media (max-width: 560px) {
-    .marca {
+    /* no celular as 4 abas ocupam a linha; o nome continua na aba Perfil */
+    .marca,
+    .quem {
       display: none;
     }
     .abas a {
