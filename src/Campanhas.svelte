@@ -4,6 +4,7 @@
   import Material from './Material.svelte'
   import Conflito from './Conflito.svelte'
   import Npc from './Npc.svelte'
+  import ChatMesa from './ChatMesa.svelte'
   import { atualizar } from './regras.js'
   import * as banco from './banco.js'
 
@@ -17,6 +18,7 @@
   const eu = usuario.id
 
   let lista = $state([])
+  let chatAberto = $state(false) // fica aberto ao trocar de aba dentro da campanha
   let carregando = $state(true)
   let erro = $state('')
   let ocupado = $state(false)
@@ -95,10 +97,26 @@
 
 </script>
 
+{#snippet abas()}
+  <nav class="abas">
+    <a class="voltar" href="#/campanhas">← Campanhas</a>
+    <span class="lista-abas" aria-label="Partes da campanha">
+      {#if souMestre}
+        {#each [['', 'Campanha'], ['conflitos', 'Conflitos'], ['npcs', 'NPCs']] as [s, rotulo]}
+          <a href="#/campanhas/{aberta.id}{s ? '/' + s : ''}" class:atual={sub === s} aria-current={sub === s ? 'page' : undefined}>{rotulo}</a>
+        {/each}
+      {/if}
+      <button class="chat-botao" class:atual={chatAberto} aria-pressed={chatAberto} onclick={() => (chatAberto = !chatAberto)}>Chat de rolagens</button>
+      {#if souMestre}<small>Conflitos e NPCs: só você vê</small>{/if}
+    </span>
+  </nav>
+{/snippet}
+
 {#if fichaVista}
   <!-- ficha de um jogador, só para ler -->
   <nav class="barra">
-    <span><a href="#/" title="Ir para o Início">⌂ Início</a> · <a href="#/campanhas/{partes[1]}">← {aberta?.nome ?? 'Campanha'}</a></span>
+    <span><a href="#/" title="Ir para o Início">⌂ Início</a> · <a href="#/campanhas/{partes[1]}">← {aberta?.nome ?? 'Campanha'}</a>
+      {#if aberta}· <button class="chat-botao" class:atual={chatAberto} aria-pressed={chatAberto} onclick={() => (chatAberto = !chatAberto)}>Chat de rolagens</button>{/if}</span>
     <small>Ficha de {donoVista} · só leitura: o que mudar aqui não é salvo</small>
   </nav>
   {#if vista}
@@ -109,25 +127,16 @@
 {:else if sub && partes[3] && aberta && souMestre}
   {#key partes[3]}
     {#if sub === 'npcs'}
+      <div class="faixa">{@render abas()}</div>
       <Npc campanha={aberta} id={partes[3]} />
     {:else}
-      <main class="pagina"><Conflito campanha={aberta} id={partes[3]} /></main>
+      <main class="pagina">{@render abas()}<Conflito campanha={aberta} id={partes[3]} /></main>
     {/if}
   {/key}
 {:else if partes[1]}
   <main class="pagina">
     {#if aberta}
-      <nav class="abas">
-        <a class="voltar" href="#/campanhas">← Campanhas</a>
-        {#if souMestre}
-          <span class="lista-abas" aria-label="Partes da campanha">
-            {#each [['', 'Campanha'], ['conflitos', 'Conflitos'], ['npcs', 'NPCs']] as [s, rotulo]}
-              <a href="#/campanhas/{aberta.id}{s ? '/' + s : ''}" class:atual={sub === s} aria-current={sub === s ? 'page' : undefined}>{rotulo}</a>
-            {/each}
-            <small>Conflitos e NPCs: só você vê</small>
-          </span>
-        {/if}
-      </nav>
+      {@render abas()}
       {#if !sub}
         <Campanha campanha={aberta} {usuario} {minhas} onmudou={carregar} />
       {:else if souMestre}
@@ -196,6 +205,8 @@
   </main>
 {/if}
 
+{#if chatAberto && aberta && partes[1]}<ChatMesa campanha={aberta} onfechar={() => (chatAberto = false)} />{/if}
+
 <style>
   .dois {
     display: grid;
@@ -244,6 +255,29 @@
   }
   .lista-abas a:hover {
     border-color: #d9a066;
+  }
+  .chat-botao {
+    padding: 5px 14px;
+    border: 1px solid #3a3532;
+    border-radius: 999px;
+    background: none;
+    color: #c9bfb5;
+    font: inherit;
+  }
+  .chat-botao:hover {
+    border-color: #d9a066;
+  }
+  .chat-botao.atual {
+    border-color: #d9a066;
+    color: #d9a066;
+  }
+  .barra .chat-botao {
+    padding: 2px 10px;
+  }
+  .faixa {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 14px 16px 0;
   }
   .lista-abas a.atual {
     background: #d9a066;

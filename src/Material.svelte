@@ -1,6 +1,6 @@
 <script>
   import * as banco from './banco.js'
-  import { valorTotal } from './conflito.js'
+  import { valorTotal, balanceamento, novoConflito } from './conflito.js'
 
   // Lista do material do Assimilador: tabela = 'conflitos' | 'npcs'
   let { campanha, tabela } = $props()
@@ -9,6 +9,8 @@
     npcs: { novo: '+ Novo NPC', vazio: 'Nenhum NPC ainda. Cada um tem uma ficha completa, como a dos Infectados.' }
   }
 
+  const nCampanha = campanha.campanha_jogadores?.length || 1
+  const fora = (d) => balanceamento({ ...novoConflito(), ...d }, d.infectados || nCampanha).length
   let lista = $state(null)
   let erro = $state('')
   $effect(() => {
@@ -37,6 +39,7 @@
             <strong>{d.nome || 'Sem nome'}</strong>
             {#if d.conceito}<small class="conceito">{d.conceito}</small>{/if}
             <small>{d.principais?.length ?? 0} objetivo(s) principal(is) · {d.ameacas?.length ?? 0} Ameaça(s) · valor {valorTotal({ ameacas: [], ...d })}</small>
+            {#if fora(d)}<small class="fora">⚠ {fora(d)} ponto(s) fora do balanceamento do livro</small>{/if}
           </span>
         {/if}
       </a>
@@ -74,6 +77,9 @@
   }
   small {
     color: #9a8f85;
+  }
+  .fora {
+    color: #e8c48f;
   }
   .conceito {
     display: -webkit-box;

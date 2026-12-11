@@ -9,6 +9,9 @@ export const novaCondicionante = () => ({ nome: '', efeito: '' })
 
 export const novoConflito = () => ({
   nome: '',
+  nivel: 'iniciantes', // progressão do grupo, para o balanceamento (págs. 207 a 209)
+  cena: 'simples', // 'simples' ou 'climax': muda os Sucessos dos Objetivos Principais (pág. 208)
+  infectados: null, // vazio = quantos jogadores a campanha tem
   conceito: '',
   d6: 0,
   d10: 0,
@@ -64,12 +67,68 @@ export function ativar(at) {
   at.investido = { A: 0, B: 0, C: 0 }
   return true
 }
-// fim do Conflito: zera rolagens, pontos e investimentos
+// contador de Sucessos dos Infectados, marcado pelo Assimilador: ob.progresso nos objetivos e
+// am.neutralizado nas Ameaças. Nunca fica negativo.
+export const marcar = (alvo, campo, d) => (alvo[campo] = Math.max(0, (alvo[campo] || 0) + d))
+
+// fim do Conflito: zera rolagens, pontos, investimentos e os Sucessos marcados
 export function zerar(c) {
+  for (const ob of [...c.principais, ...c.secundarios]) ob.progresso = 0
+  for (const am of c.ameacas) am.neutralizado = 0
   for (const el of [c, ...c.ameacas]) {
     el.rolagem = []
     el.pontos = { A: 0, B: 0, C: 0 }
     for (const at of el.ativacoes) at.investido = { A: 0, B: 0, C: 0 }
   }
   c.registro = []
+}
+
+// ===== Balanceamento (Capítulo 6): valores indicados por nível de progressão do grupo.
+// [base, por Infectado]: dados do Conflito (pág. 207) e das Ameaças (pág. 209) somam por Infectado;
+// Objetivos Principais (pág. 208) somam por Infectado além do primeiro, como na partitura.
+export const NIVEIS = {
+  iniciantes: { nome: 'Iniciantes', grupo: 'fichas iniciais', conflito: [3, 1], ameaca: [2, 1], simples: [4, 1], climax: [6, 2] },
+  intermediarios: { nome: 'Intermediários', grupo: '21 a 40 de Experiência', conflito: [6, 2], ameaca: [4, 2], simples: [5, 2], climax: [8, 3] },
+  avancados: { nome: 'Avançados', grupo: '41 a 60 de Experiência', conflito: [9, 3], ameaca: [6, 3], simples: [6, 3], climax: [12, 4] },
+  epicos: { nome: 'Épicos', grupo: 'mais de 60 de Experiência', conflito: [12, 4], ameaca: [8, 4], simples: [9, 5], climax: [18, 8] }
+}
+const soDe = (k) => (at) => at[k] > 0 && ['A', 'B', 'C'].every((o) => o === k || !at[o])
+// a Fuga pode fugir da média de propósito (pág. 208), então não é cobrada
+const ehFuga = (ob) => /fuga|fugir/i.test(ob.nome)
+
+// Lista o que destoa do livro. tipo 'erro' = regra que sempre vale; 'aviso' = valor diferente do indicado.
+// alvo diz onde marcar no editor: 'dados', 'principais', 'principal-<i>', 'ativacoes', 'ameaca-<i>'
+export function balanceamento(c, n) {
+  const nv = NIVEIS[c.nivel] ?? NIVEIS.iniciantes
+  const qtd = Math.max(1, n || 1)
+  const lista = []
+  const add = (tipo, alvo, texto, pag) => lista.push({ tipo, alvo, texto, pag })
+
+  if (!c.principais.length) add('erro', 'principais', 'Falta um Objetivo Principal: é por ele que o Conflito termina.', 199)
+  const [bc, pc] = nv.conflito
+  if (valorDados(c) !== bc + pc * qtd)
+    add('aviso', 'dados', `Dados do Conflito valem ${valorDados(c)}; para ${nv.nome} com ${qtd} Infectado(s) o indicado é ${bc} + ${pc}×${qtd} = ${bc + pc * qtd}.`, 207)
+
+  const [bo, po] = nv[c.cena === 'climax' ? 'climax' : 'simples']
+  const cena = c.cena === 'climax' ? 'Clímax' : 'Simples'
+  c.principais.forEach((ob, i) => {
+    if (ehFuga(ob) || (ob.sucessos === bo && ob.porInfectado === po)) return
+    add('aviso', `principal-${i}`, `"${ob.nome || 'Sem nome'}" pede ${ob.sucessos} Sucessos + ${ob.porInfectado} por Infectado extra; em cena ${cena} de ${nv.nome} o indicado é ${bo} + ${po}.`, 208)
+  })
+
+  const ativacoes = (lista_, alvo, quem) => {
+    if (!lista_.some(soDe('A'))) add('erro', alvo, `${quem} precisa de ao menos uma ativação paga só com Sucessos.`, 207)
+    if (!lista_.some(soDe('C'))) add('erro', alvo, `${quem} precisa de ao menos uma ativação paga só com Pressões.`, 207)
+    if (lista_.some((at) => !at.A && !at.B && !at.C)) add('erro', alvo, `${quem} tem ativação sem custo: ela nunca completa.`, 203)
+  }
+  ativacoes(c.ativacoes, 'ativacoes', 'O Conflito')
+
+  const [ba, pa] = nv.ameaca
+  c.ameacas.forEach((am, i) => {
+    const quem = `A Ameaça "${am.nome || 'sem nome'}"`
+    if (valorDados(am) !== ba + pa * qtd)
+      add('aviso', `ameaca-${i}`, `${quem} tem dados de valor ${valorDados(am)}; para ${nv.nome} com ${qtd} Infectado(s) o indicado é ${ba} + ${pa}×${qtd} = ${ba + pa * qtd}.`, 209)
+    ativacoes(am.ativacoes, `ameaca-${i}`, quem)
+  })
+  return lista
 }

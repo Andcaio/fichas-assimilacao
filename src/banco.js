@@ -59,6 +59,22 @@ export const listarMaterial = async (tabela, campanha) =>
 export const salvarMaterial = async (tabela, campanha, id, dados) =>
   ok(await supabase.from(tabela).upsert({ id, campanha, dados, atualizado: new Date().toISOString() }))
 export const apagarMaterial = async (tabela, id) => ok(await supabase.from(tabela).delete().eq('id', id))
+// chat de rolagens da campanha: as últimas, da mais antiga para a mais nova
+export const rolagens = async (campanha) =>
+  ok(await supabase.from('rolagens').select('*').eq('campanha', campanha).order('criada', { ascending: false }).limit(60)).reverse()
+export const enviarRolagem = async (campanha, personagem, nick, dados) =>
+  ok(await supabase.from('rolagens').insert({ campanha, personagem, nick, dados }))
+// avisa cada rolagem nova da campanha; devolve a função que para de ouvir.
+// aoLigar roda quando a escuta fica pronta (leva ~1 s depois de inscrever): o que chegou antes disso
+// só aparece recarregando a lista
+export function ouvirRolagens(campanha, fn, aoLigar = () => {}) {
+  const canal = supabase
+    .channel('rolagens-' + campanha)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'rolagens', filter: `campanha=eq.${campanha}` }, (m) => fn(m.new))
+    .on('system', {}, (m) => m.extension === 'postgres_changes' && m.status === 'ok' && aoLigar())
+    .subscribe()
+  return () => supabase.removeChannel(canal)
+}
 // nome, ocupação e retrato dos personagens da mesa, com o nick de cada dono (para todos da mesa)
 export const personagens = async (campanha) => ok(await supabase.rpc('personagens_da_mesa', { c: campanha }))
 // fichas que o mestre pode ler (as escolhidas na mesa dele)

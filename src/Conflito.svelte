@@ -1,7 +1,7 @@
 <script>
   import * as banco from './banco.js'
   import ConflitoJogo from './ConflitoJogo.svelte'
-  import { novoConflito, novoObjetivo, novaAtivacao, novaAmeaca, novaCondicionante, valorDados, valorTotal } from './conflito.js'
+  import { novoConflito, novoObjetivo, novaAtivacao, novaAmeaca, novaCondicionante, valorDados, valorTotal, balanceamento, NIVEIS } from './conflito.js'
 
   // Conflito salvo abre no modo de ativação; Editar conflito abre a partitura para mudar.
   // Só o Assimilador chega aqui (o banco também só entrega a ele). id = 'novo' ou o id salvo
@@ -29,6 +29,12 @@
     )
   }
   const mudou = $derived(c && JSON.stringify(c) !== original)
+  // balanceamento pelo livro: quantos Infectados na cena (vazio = os jogadores da campanha)
+  const nCampanha = campanha.campanha_jogadores?.length || 1
+  const nCena = $derived((c && c.infectados) || nCampanha)
+  const problemas = $derived(c ? balanceamento(c, nCena) : [])
+  const em = (alvo) => problemas.some((p) => p.alvo === alvo)
+  const erros = $derived(problemas.filter((p) => p.tipo === 'erro').length)
 
   async function salvar(e) {
     e?.preventDefault()
@@ -84,6 +90,12 @@
   </div>
 {/snippet}
 
+{#snippet marca(alvo)}
+  {#each problemas.filter((p) => p.alvo === alvo) as p}
+    <p class="problema {p.tipo}">{p.tipo === 'erro' ? '✖' : '⚠'} {p.texto} <span class="pag">Livro, pág. {p.pag}</span></p>
+  {/each}
+{/snippet}
+
 {#snippet custo(alvo)}
   <span class="custo">
     {#each [['A', 'sucesso', 'Sucessos'], ['B', 'adaptacao', 'Adaptações'], ['C', 'pressao', 'Pressões']] as [k, icone, nome]}
@@ -112,10 +124,11 @@
   </div>
 {/snippet}
 
-{#snippet objetivos(lista, titulo, dica)}
-  <section class="cartao">
+{#snippet objetivos(lista, titulo, dica, alvo)}
+  <section class="cartao" class:atencao={alvo && problemas.some((p) => p.alvo.startsWith(alvo))}>
     <h2>{titulo}</h2>
     <p class="fraco">{dica}</p>
+    {#if alvo}{@render marca(alvo)}{/if}
     {#each lista as ob, i}
       <div class="linha-item">
         <div class="topo-item">
@@ -125,6 +138,7 @@
           <button type="button" class="x" aria-label="Remover objetivo" onclick={() => tirar(lista, i)}>×</button>
         </div>
         <textarea class="campo" rows="2" placeholder="O que acontece ao concluir" bind:value={ob.efeito}></textarea>
+        {#if alvo}{@render marca(`principal-${i}`)}{/if}
       </div>
     {/each}
     <button type="button" class="mais" onclick={() => lista.push(novoObjetivo())}>+ Objetivo</button>
@@ -146,7 +160,7 @@
 {:else if c === false}
   <p class="fraco">Esse Conflito não existe mais.</p>
 {:else if modo === 'jogo'}
-  <ConflitoJogo bind:c infectados={campanha.campanha_jogadores?.length || 1} onmudou={guardar} />
+  <ConflitoJogo bind:c infectados={nCena} onmudou={guardar} />
   {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
 {:else}
   <form class="editor" onsubmit={salvar}>
@@ -165,15 +179,51 @@
       <div>
         <h3>Dados do Conflito</h3>
         {@render dados(c)}
+        {@render marca('dados')}
       </div>
     </section>
 
-    {@render objetivos(c.principais, 'Objetivos Principais', 'Encerram o Conflito ao juntar os Sucessos. Cada forma de resolver é um objetivo.')}
+    <section class="cartao balanco" class:atencao={problemas.length}>
+      <h2>Balanceamento</h2>
+      <div class="opcoes">
+        <label>
+          Nível do grupo
+          <select class="campo" bind:value={c.nivel}>
+            {#each Object.entries(NIVEIS) as [k, nv]}<option value={k}>{nv.nome} ({nv.grupo})</option>{/each}
+          </select>
+        </label>
+        <label>
+          Cena
+          <select class="campo" bind:value={c.cena}>
+            <option value="simples">Simples</option>
+            <option value="climax">Clímax</option>
+          </select>
+        </label>
+        <label>
+          Infectados na cena
+          <input class="campo" type="number" min="0" max="12" bind:value={c.infectados} placeholder={String(nCampanha)} title="Vazio = os {nCampanha} jogador(es) da campanha" />
+        </label>
+      </div>
+      {#if problemas.length}
+        <p class="resumo">
+          {erros ? `${erros} regra(s) do livro não cumprida(s)` : ''}{erros && problemas.length > erros ? ' e ' : ''}{problemas.length > erros ? `${problemas.length - erros} valor(es) fora do indicado` : ''}
+          para {NIVEIS[c.nivel]?.nome ?? 'Iniciantes'} com {nCena} Infectado(s). Os pontos marcados abaixo dizem o que mudar e a página do livro.
+        </p>
+        <ul class="lista-problemas">
+          {#each problemas as p}<li class={p.tipo}>{p.tipo === 'erro' ? '✖' : '⚠'} {p.texto} <span class="pag">pág. {p.pag}</span></li>{/each}
+        </ul>
+      {:else}
+        <p class="tudo-certo">✓ Dentro do balanceamento do livro para {NIVEIS[c.nivel]?.nome} com {nCena} Infectado(s) (págs. 206 a 209).</p>
+      {/if}
+    </section>
+
+    {@render objetivos(c.principais, 'Objetivos Principais', 'Encerram o Conflito ao juntar os Sucessos. Cada forma de resolver é um objetivo. A Fuga pode fugir da média.', 'principa')}
     {@render objetivos(c.secundarios, 'Objetivos Secundários', 'Dão vantagens ou recompensas, mas não encerram a cena.')}
 
-    <section class="cartao">
+    <section class="cartao" class:atencao={em('ativacoes')}>
       <h2>Ativações do Conflito</h2>
       <p class="fraco">Onde o Assimilador gasta os pontos da rolagem. Tenha ao menos uma só de Pressões e uma só de Sucessos.</p>
+      {@render marca('ativacoes')}
       {@render ativacoes(c.ativacoes, '')}
     </section>
 
@@ -181,7 +231,7 @@
       <h2>Ameaças</h2>
       <p class="fraco">Elementos com intenção própria: rolam os próprios dados e agem depois do Conflito.</p>
       {#each c.ameacas as am, i}
-        <div class="ameaca">
+        <div class="ameaca" class:atencao={em(`ameaca-${i}`)}>
           <div class="topo-item">
             <input class="campo nome" placeholder="Nome da Ameaça" bind:value={am.nome} />
             <label class="num" title="Sucessos para Neutralizar"><small>Neutralizar</small><img src="./simbolos/sucesso.svg" alt="Sucessos" /><input class="campo" type="number" min="0" max="99" bind:value={am.neutralizacao} aria-label="Sucessos para Neutralizar" /></label>
@@ -189,6 +239,7 @@
           </div>
           <textarea class="campo" rows="2" placeholder="Quem ou o que é, e o que quer" bind:value={am.descricao}></textarea>
           {@render dados(am)}
+          {@render marca(`ameaca-${i}`)}
           {@render ativacoes(am.ativacoes, 'Ativações da Ameaça')}
         </div>
       {/each}
@@ -222,6 +273,7 @@
       {#if id !== 'novo'}<button type="button" class="secundario" onclick={cancelarEdicao}>Cancelar</button>{/if}
       <button type="button" class="perigo" onclick={apagar}>Apagar</button>
       {#if mudou}<small class="pendente">Alterações não salvas</small>{/if}
+      {#if problemas.length}<small class="fora">{erros ? '✖' : '⚠'} {problemas.length} ponto(s) fora do livro: veja Balanceamento</small>{/if}
       {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
     </div>
   </form>
@@ -372,5 +424,56 @@
   }
   .pendente {
     color: #d9a066;
+  }
+  .fora {
+    color: #e05d52;
+  }
+  .editor .atencao {
+    border-color: #a8742f;
+  }
+  .problema {
+    margin: 0;
+    padding: 6px 10px;
+    border-radius: 4px;
+    font-size: 0.88rem;
+    background: #d9a0661a;
+    color: #e8c48f;
+  }
+  .problema.erro {
+    background: #e05d521f;
+    color: #f0a59e;
+  }
+  .pag {
+    white-space: nowrap;
+    font-weight: 700;
+  }
+  .opcoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+  }
+  .opcoes label {
+    flex: 1 1 160px;
+  }
+  .resumo,
+  .tudo-certo {
+    margin: 0;
+  }
+  .tudo-certo {
+    color: #8cc084;
+  }
+  .lista-problemas {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 4px;
+    font-size: 0.88rem;
+  }
+  .lista-problemas .erro {
+    color: #f0a59e;
+  }
+  .lista-problemas .aviso {
+    color: #e8c48f;
   }
 </style>

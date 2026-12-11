@@ -5,9 +5,10 @@
   import Campanhas from './Campanhas.svelte'
   import Perfil from './Perfil.svelte'
   import Inicio from './Inicio.svelte'
+  import ChatMesa from './ChatMesa.svelte'
   import { lembrar } from './recentes.js'
   import { novaFicha, atualizar, encerrarCriacao, INSTINTOS } from './regras.js'
-  import { temBanco, baixar, enviar, apagar, paraBanco, mesclar } from './banco.js'
+  import { temBanco, baixar, enviar, apagar, paraBanco, mesclar, campanhas, enviarRolagem, nomeDe, traduzir } from './banco.js'
 
   // usuario = conta logada (null sem banco). Cada conta tem a sua cópia local, para quem divide o
   // computador não ver nem enviar as fichas do outro.
@@ -46,6 +47,33 @@
   const aberta = $derived(fichas.findIndex((f) => f.id === id))
   // o site todo usa o visual escuro do painel; a ficha aberta fica salva (modo de jogo) ou editando
   const painel = $derived(aberta >= 0 && fichas[aberta].travada)
+
+  // campanhas em que a ficha aberta está: a rolagem pode ir para o chat de uma delas
+  let mesas = $state([])
+  let mesaId = $state('')
+  let chatAberto = $state(false)
+  const fichaAberta = $derived(aberta >= 0 && fichas[aberta].nuvem ? fichas[aberta].id : '')
+  $effect(() => {
+    const fid = fichaAberta
+    mesas = []
+    if (!fid || !usuario) return
+    campanhas().then(
+      (l) => {
+        mesas = l.filter((c) => c.campanha_jogadores.some((j) => j.jogador === usuario.id && j.ficha === fid))
+        if (!mesas.some((c) => c.id === mesaId)) mesaId = mesas[0]?.id ?? ''
+      },
+      () => {} // sem conexão: a ficha funciona normal, só sem o chat
+    )
+  })
+  const mesa = $derived(mesas.find((c) => c.id === mesaId))
+  async function enviarAoChat(rolagem) {
+    try {
+      await enviarRolagem(mesa.id, fichas[aberta].nome || 'Sem nome', nomeDe(usuario), rolagem)
+      if (matchMedia('(min-width: 1100px)').matches) chatAberto = true // em tela menor o chat cobriria a caixa de rolagem
+    } catch (e) {
+      throw new Error(traduzir(e))
+    }
+  }
 
   // banco compartilhado: o localStorage continua como cópia local (e guarda rascunhos e edições em curso)
   const PENDENTES = CHAVE + ':pendentes' // ids que mudaram aqui e ainda não chegaram ao banco
@@ -187,6 +215,14 @@
     <span class="acoes">
       <a class="inicio" href="#/" title="Ir para o Início">⌂ Início</a>
       <a href="#/fichas">← Todas as fichas</a>
+      {#if mesa}
+        {#if mesas.length > 1}
+          <select class="mesa" bind:value={mesaId} aria-label="Campanha do chat">
+            {#each mesas as c (c.id)}<option value={c.id}>{c.nome}</option>{/each}
+          </select>
+        {/if}
+        <button class="voltar" onclick={() => (chatAberto = !chatAberto)} aria-pressed={chatAberto}>Chat de rolagens</button>
+      {/if}
     </span>
     {#if fichas[aberta].nova && !fichas[aberta].escrita}
       <span class="acoes">
@@ -209,8 +245,9 @@
   {#if fichas[aberta].escrita}
     <Escrita bind:ficha={fichas[aberta]} />
   {:else}
-    <Painel bind:ficha={fichas[aberta]} editando={!painel} />
+    <Painel bind:ficha={fichas[aberta]} editando={!painel} onenviar={mesa ? enviarAoChat : null} mesa={mesa?.nome} />
   {/if}
+  {#if chatAberto && mesa}<ChatMesa campanha={mesa} onfechar={() => (chatAberto = false)} />{/if}
 {:else if usuario && id.startsWith('campanhas')}
   <!-- lendo a ficha de um jogador (campanhas/<id>/<ficha>), a tela tem a barra dela -->
   {#if id.split('/').length < 3 || ['conflitos', 'npcs'].includes(id.split('/')[2])}<Topo rota={id} {usuario} {onsair} />{/if}
@@ -305,6 +342,17 @@
     border-radius: 4px;
     padding: 6px 14px;
     color: #ece6df;
+  }
+  .voltar[aria-pressed='true'] {
+    border-color: #d9a066;
+    color: #d9a066;
+  }
+  .mesa {
+    background: #1f1c1b;
+    color: #ece6df;
+    border: 1px solid #3a3532;
+    border-radius: 4px;
+    padding: 5px 8px;
   }
   dialog {
     background: #262322;

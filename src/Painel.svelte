@@ -13,7 +13,8 @@
 
   // salva = modo de jogo (rolagem, Saúde, pontos do Cabo de Guerra e Anotações);
   // editando = o mesmo painel com todos os campos abertos, dentro dos limites do livro
-  let { ficha = $bindable(), editando = false } = $props()
+  // onenviar(rolagem) manda a rolagem ao chat da campanha (mesa = nome dela); sem campanha, não aparece
+  let { ficha = $bindable(), editando = false, onenviar = null, mesa = '' } = $props()
   const regras = $derived(criacao(ficha))
 
   // cada mutação escolhida vira uma linha no texto do naipe, que continua editável à mão
@@ -114,8 +115,25 @@
   const escolhida = (chave, nome) =>
     chave === 'instintos' ? instinto === nome || instinto2 === nome : aptidao?.[1] === nome
 
+  // o que foi usado na rolagem, para o chat (guardado na hora de rolar)
+  let usado = $state(null)
+  let envio = $state('') // '' | 'enviando' | 'enviado' | mensagem de erro
+  async function enviarChat() {
+    envio = 'enviando'
+    try {
+      await onenviar({ ...usado, dados: resultado.map(({ dado, simbolos }) => ({ dado, simbolos })), mantidos: [...mantidos].sort((a, b) => a - b) })
+      envio = 'enviado'
+    } catch (e) {
+      envio = e?.message || 'Não deu para enviar.'
+    }
+  }
+
   function rolarDados() {
     resultadoTeste = teste
+    envio = ''
+    if (teste) usado = { tipo: 'teste', uso: `Nível de Assimilação ${ficha.ass}: 1d10 + ${ficha.ass}d12` }
+    else if (assimilada === 'paga') usado = { tipo: 'assimilada', uso: `${instinto} + ${instinto2} (${nInstinto + ficha.instintos[instinto2]}d12)` }
+    else usado = { tipo: 'normal', uso: `${instinto} (${nInstinto}d6)` + (aptidao ? ` + ${aptidao[1]} (${nAptidao}d10)` : '') }
     if (teste) {
       resultado = rolarTesteAssimilacao(ficha.ass)
       ficha.instintoLiberado = true // passou pela mutação: Instintos podem subir com Experiência (pág. 248)
@@ -653,6 +671,15 @@
         <br />
         {#each Object.keys(SIMBOLO) as l, i}<span class="item-legenda">{@render simbolo(l)} {SIMBOLO[l][1]}</span>{i < 2 ? ' · ' : ''}{/each}
       </p>
+      {#if onenviar}
+        <div class="enviar" class:roxo={usado?.tipo !== 'normal'}>
+          <button onclick={enviarChat} disabled={!mantidos.length || envio === 'enviando' || envio === 'enviado'}>
+            {envio === 'enviado' ? '✓ Enviado ao chat' : envio === 'enviando' ? 'Enviando…' : `Enviar ao chat · ${mesa}`}
+          </button>
+          {#if !mantidos.length}<small>Escolha os dados que vai manter antes de enviar.</small>
+          {:else if envio && envio !== 'enviando' && envio !== 'enviado'}<small class="falhou">{envio}</small>{/if}
+        </div>
+      {/if}
     {/if}
   </aside>
   {/if}
@@ -1277,6 +1304,34 @@
     border-radius: 10px;
     padding: 10px 12px;
     box-shadow: 0 6px 24px #000a;
+  }
+  .enviar {
+    margin-top: 8px;
+    display: grid;
+    gap: 4px;
+  }
+  .enviar button {
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--destaque);
+    background: #d9a06626;
+    color: var(--texto);
+    font: 600 0.85rem system-ui, sans-serif;
+  }
+  .enviar.roxo button {
+    border-color: var(--roxo);
+    background: #9b5de52b;
+    color: var(--roxo-claro);
+  }
+  .enviar button:disabled {
+    opacity: 0.55;
+  }
+  .enviar small {
+    font-size: 0.75rem;
+    color: var(--apagado);
+  }
+  .enviar .falhou {
+    color: #e05d52;
   }
   .rolagem.reabrir {
     width: 52px;

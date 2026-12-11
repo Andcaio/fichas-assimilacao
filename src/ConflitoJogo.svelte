@@ -1,6 +1,6 @@
 <script>
   import { rolarConflito } from './regras.js'
-  import { rolarElemento, investir, devolver, completa, ativar, falta, zerar, sucessosPara } from './conflito.js'
+  import { rolarElemento, investir, devolver, completa, ativar, falta, zerar, sucessosPara, marcar } from './conflito.js'
 
   // Modo de ativação: rola os dados do Conflito e de cada Ameaça e investe os pontos nas ativações.
   // infectados = quantos estão na cena (para os Sucessos dos objetivos); onmudou = salvar
@@ -25,10 +25,23 @@
     zerar(c)
     onmudou()
   }
+  function contar(alvo, campo, d) {
+    marcar(alvo, campo, d)
+    onmudou()
+  }
   const soltos = (el) => TIPOS.reduce((s, k) => s + (el.pontos?.[k] || 0), 0)
 </script>
 
 {#snippet icone(k)}<img class="icone" src="./simbolos/{ICONE[k]}.svg" alt={NOME[k]} title={NOME[k]} />{/snippet}
+
+{#snippet contador(alvo, campo, total, nome)}
+  {@const feito = (alvo[campo] || 0) >= total && total > 0}
+  <span class="contador" class:feito>
+    <button onclick={() => contar(alvo, campo, -1)} disabled={!alvo[campo]} aria-label="Tirar 1 Sucesso de {nome}">−</button>
+    <b>{alvo[campo] || 0}/{total}</b> {@render icone('A')}
+    <button onclick={() => contar(alvo, campo, 1)} aria-label="Marcar 1 Sucesso em {nome}">+</button>
+  </span>
+{/snippet}
 
 {#snippet elemento(el, titulo, quem)}
   <section class="cartao elemento">
@@ -37,6 +50,12 @@
         <small class="tipo">{titulo}</small>
         <h2>{quem}</h2>
         {#if el.descricao}<p class="fraco">{el.descricao}</p>{/if}
+        {#if el.neutralizacao}
+          <p class="neutralizar">
+            Neutralizar {@render contador(el, 'neutralizado', el.neutralizacao, `Neutralizar ${quem}`)}
+            {#if (el.neutralizado || 0) >= el.neutralizacao}<span class="ok-tag">Neutralizada</span>{/if}
+          </p>
+        {/if}
       </div>
       <button class="principal" onclick={() => rolar(el)} disabled={!(el.d6 || el.d10 || el.d12)}>
         Rolar {[['d6', el.d6], ['d10', el.d10], ['d12', el.d12]].filter(([, q]) => q).map(([d, q]) => q + d).join(' + ') || 'sem dados'}
@@ -93,22 +112,24 @@
     {#if c.conceito}<p class="conceito">{c.conceito}</p>{/if}
     {@render elemento(c, 'Conflito', c.nome || 'Conflito sem nome')}
     {#each c.ameacas as am}
-      {@render elemento(am, `Ameaça${am.neutralizacao ? ` · Neutralizar: ${am.neutralizacao} Sucessos` : ''}`, am.nome || 'Ameaça sem nome')}
+      {@render elemento(am, 'Ameaça', am.nome || 'Ameaça sem nome')}
     {/each}
   </div>
 
   <aside class="coluna">
     <section class="cartao">
       <h2>Objetivos</h2>
+      <p class="fraco dica">Marque aqui os Sucessos que os Infectados investem em cada objetivo.</p>
       <label class="n">Infectados na cena <input class="campo" type="number" min="1" max="12" bind:value={n} /></label>
       {#each [['Principais', c.principais], ['Secundários', c.secundarios]] as [rotulo, lista]}
         {#if lista.length}
           <h3>{rotulo}</h3>
           <ul>
             {#each lista as ob}
-              <li>
-                <span>{ob.nome || 'Sem nome'}</span>
-                <b>{sucessosPara(ob, n || 1)} {@render icone('A')}</b>
+              {@const total = sucessosPara(ob, n || 1)}
+              <li class:concluido={(ob.progresso || 0) >= total && total > 0}>
+                <span>{ob.nome || 'Sem nome'}{#if (ob.progresso || 0) >= total && total > 0} <span class="ok-tag">Concluído</span>{/if}</span>
+                {@render contador(ob, 'progresso', total, ob.nome || 'objetivo')}
                 {#if ob.efeito}<small>{ob.efeito}</small>{/if}
               </li>
             {/each}
@@ -319,6 +340,56 @@
   li small {
     flex-basis: 100%;
     color: #9a8f85;
+  }
+  .contador {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .contador button {
+    width: 26px;
+    height: 26px;
+    border: 1px solid #3a3532;
+    border-radius: 4px;
+    background: none;
+    color: #ece6df;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .contador button:not(:disabled):hover {
+    border-color: #d9a066;
+  }
+  .contador button:disabled {
+    opacity: 0.4;
+  }
+  .contador.feito b {
+    color: #8cc084;
+  }
+  li.concluido > span {
+    color: #8cc084;
+  }
+  .ok-tag {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    border: 1px solid #8cc084;
+    color: #8cc084;
+    border-radius: 3px;
+    padding: 0 4px;
+    margin-left: 4px;
+  }
+  .neutralizar {
+    margin: 4px 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    color: #c9bfb5;
+  }
+  .dica {
+    margin: 0;
+    font-size: 0.82rem;
   }
   .n {
     flex-direction: row;
