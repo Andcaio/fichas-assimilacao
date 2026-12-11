@@ -1,6 +1,9 @@
 <script>
   import { entrar, cadastrar, traduzir } from './banco.js'
 
+  // motivo = aviso de por que a conta saiu sozinha; onentrou = avisa o App que o login deu certo
+  let { motivo = '', onentrou = () => {} } = $props()
+
   let modo = $state('entrar') // 'entrar' | 'criar'
   let email = $state('')
   let senha = $state('')
@@ -15,11 +18,14 @@
     if (modo === 'criar' && senha !== confirmar) return (erro = 'As senhas não são iguais.')
     enviando = true
     try {
-      if (modo === 'entrar') await entrar(email.trim(), senha)
-      else {
+      if (modo === 'entrar') {
+        await entrar(email.trim(), senha)
+        onentrou()
+      } else {
         const { session } = await cadastrar(email.trim(), senha)
         // com confirmação de e-mail ligada no Supabase, a conta só entra depois do link
         if (!session) aviso = `Enviamos um link de confirmação para ${email.trim()}. Abra o e-mail e depois entre aqui.`
+        else onentrou()
       }
     } catch (falha) {
       erro = traduzir(falha)
@@ -37,6 +43,7 @@
 <main>
   <h1>Fichas — Assimilação RPG</h1>
   <p class="intro">Cada conta vê só as próprias fichas.</p>
+  {#if motivo}<p class="aviso saiu" role="status">{motivo}</p>{/if}
 
   <div class="abas" role="tablist">
     <button role="tab" aria-selected={modo === 'entrar'} onclick={() => trocar('entrar')}>Entrar</button>
@@ -152,6 +159,10 @@
     margin: 0;
     color: #8fc79a;
     font-size: 0.88rem;
+  }
+  .saiu {
+    margin: -8px 0 16px;
+    color: #d9a066;
   }
   .enviar {
     margin-top: 4px;
