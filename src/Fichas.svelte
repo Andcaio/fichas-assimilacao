@@ -213,17 +213,17 @@
   {/if}
 {:else if usuario && id.startsWith('campanhas')}
   <!-- lendo a ficha de um jogador (campanhas/<id>/<ficha>), a tela tem a barra dela -->
-  {#if id.split('/').length < 3}<Topo rota={id} {usuario} />{/if}
+  {#if id.split('/').length < 3}<Topo rota={id} {usuario} {onsair} />{/if}
   <Campanhas {usuario} {fichas} rota={id} />
 {:else if usuario && id === 'perfil'}
-  <Topo rota={id} {usuario} />
+  <Topo rota={id} {usuario} {onsair} />
   <Perfil {usuario} {onsair} chave={CHAVE} />
 {:else if id !== 'fichas'}
   <!-- #/ (e ficha que não existe mais) cai no Início -->
-  <Topo rota="" {usuario} />
+  <Topo rota="" {usuario} {onsair} />
   <Inicio {usuario} {fichas} {recentes} oncriar={criar} />
 {:else}
-  <Topo rota="fichas" {usuario} />
+  <Topo rota="fichas" {usuario} {onsair} />
   <main>
     <h1>Minhas fichas</h1>
     <button class="nova" onclick={criar}>+ Nova ficha</button>
