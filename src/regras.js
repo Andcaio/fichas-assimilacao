@@ -666,7 +666,7 @@ export const saudePorNivel = (f) => 1 + f.instintos['Potência'] + f.instintos['
 
 // Dados (Livro Base, págs. 24 e 43): cada ponto de Instinto rola um d6, cada ponto de Conhecimento ou
 // Prática um d10. Faces pela Tabela de Conversão: A = Sucesso, B = Adaptação, C = Pressão, '' = vazia.
-const FACES = ['', '', 'C', 'C', 'BC', 'A', 'AA', 'AB', 'ABC', 'AAC', 'ABBC', 'CC']
+export const FACES = ['', '', 'C', 'C', 'BC', 'A', 'AA', 'AB', 'ABC', 'AAC', 'ABBC', 'CC']
 export const LADOS = { d6: 6, d10: 10, d12: 12 }
 
 const dados = (n, dado, sorteio) =>

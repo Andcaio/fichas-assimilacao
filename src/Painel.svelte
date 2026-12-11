@@ -10,6 +10,7 @@
   import Criacao from './Criacao.svelte'
   import Veias from './Veias.svelte'
   import { lerFoto } from './foto.js'
+  import { mostrar } from './tela.svelte.js'
 
   // salva = modo de jogo (rolagem, Saúde, pontos do Cabo de Guerra e Anotações);
   // editando = o mesmo painel com todos os campos abertos, dentro dos limites do livro
@@ -121,7 +122,7 @@
   async function enviarChat() {
     envio = 'enviando'
     try {
-      await onenviar({ ...usado, dados: resultado.map(({ dado, simbolos }) => ({ dado, simbolos })), mantidos: [...mantidos].sort((a, b) => a - b) })
+      await onenviar({ ...usado, dados: resultado.map(({ dado, simbolos, face }) => ({ dado, simbolos, face })), mantidos: [...mantidos].sort((a, b) => a - b) })
       envio = 'enviado'
     } catch (e) {
       envio = e?.message || 'Não deu para enviar.'
@@ -139,6 +140,7 @@
       ficha.instintoLiberado = true // passou pela mutação: Instintos podem subir com Experiência (pág. 248)
       mantidos = resultado.map((_, i) => i)
       teste = ficha.assimilar = false
+      mostrar(resultado, { roxo: true })
       return
     }
     if (assimilada === 'paga') {
@@ -146,6 +148,7 @@
       assimilada = 'rolada'
     } else resultado = rolar(nInstinto, nAptidao)
     mantidos = []
+    mostrar(resultado, { roxo: usado.tipo !== 'normal' })
   }
   const manter = (i) => (mantidos = mantidos.includes(i) ? mantidos.filter((m) => m !== i) : [...mantidos, i])
 

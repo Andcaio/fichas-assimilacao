@@ -1,5 +1,6 @@
 <script>
   import { rolarConflito } from './regras.js'
+  import { mostrar } from './tela.svelte.js'
   import { rolarElemento, investir, devolver, completa, ativar, falta, zerar, sucessosPara, marcar } from './conflito.js'
 
   // Modo de ativação: rola os dados do Conflito e de cada Ameaça e investe os pontos nas ativações.
@@ -13,6 +14,7 @@
   const feito = (deu) => deu && onmudou()
   function rolar(el) {
     rolarElemento(el, rolarConflito)
+    mostrar(el.rolagem)
     onmudou()
   }
   function disparar(quem, at) {

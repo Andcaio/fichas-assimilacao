@@ -6,9 +6,11 @@
   import Perfil from './Perfil.svelte'
   import Inicio from './Inicio.svelte'
   import ChatMesa from './ChatMesa.svelte'
+  import DadosNaTela from './DadosNaTela.svelte'
+  import { mostrar } from './tela.svelte.js'
   import { lembrar } from './recentes.js'
   import { novaFicha, atualizar, encerrarCriacao, INSTINTOS } from './regras.js'
-  import { temBanco, baixar, enviar, apagar, paraBanco, mesclar, campanhas, enviarRolagem, nomeDe, traduzir } from './banco.js'
+  import { temBanco, baixar, enviar, apagar, paraBanco, mesclar, campanhas, enviarRolagem, nomeDe, traduzir, ouvirRolagens } from './banco.js'
 
   // usuario = conta logada (null sem banco). Cada conta tem a sua cópia local, para quem divide o
   // computador não ver nem enviar as fichas do outro.
@@ -74,6 +76,17 @@
       throw new Error(traduzir(e))
     }
   }
+
+  // rolagens de outras pessoas da campanha aberta (ou da campanha da ficha) caem em 3D na tela;
+  // as próprias já apareceram na hora de rolar
+  const campanhaAtual = $derived(id.startsWith('campanhas/') ? id.split('/')[1] : (mesa?.id ?? ''))
+  $effect(() => {
+    const cid = campanhaAtual
+    if (!cid || !usuario || !temBanco) return
+    return ouvirRolagens(cid, (r) => {
+      if (r.autor !== usuario.id) mostrar(r.dados.dados, { quem: r.personagem, roxo: r.dados.tipo !== 'normal', mantidos: r.dados.mantidos })
+    })
+  })
 
   // banco compartilhado: o localStorage continua como cópia local (e guarda rascunhos e edições em curso)
   const PENDENTES = CHAVE + ':pendentes' // ids que mudaram aqui e ainda não chegaram ao banco
@@ -202,6 +215,8 @@
     fichas.splice(fichas.findIndex((x) => x.id === f.id), 1)
   }
 </script>
+
+<DadosNaTela />
 
 <!-- outra aba salvou: recarrega para não sobrescrever com dados velhos -->
 <svelte:window

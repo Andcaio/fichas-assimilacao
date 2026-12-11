@@ -75,7 +75,7 @@ export const enviarRolagem = async (campanha, personagem, nick, dados) =>
 // só aparece recarregando a lista
 export function ouvirRolagens(campanha, fn, aoLigar = () => {}) {
   const canal = supabase
-    .channel('rolagens-' + campanha)
+    .channel(`rolagens-${campanha}-${crypto.randomUUID()}`) // nome único: o chat e os dados 3D ouvem a mesma campanha
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'rolagens', filter: `campanha=eq.${campanha}` }, (m) => fn(m.new))
     .on('system', {}, (m) => m.extension === 'postgres_changes' && m.status === 'ok' && aoLigar())
     .subscribe()
