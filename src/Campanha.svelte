@@ -81,8 +81,6 @@
   }
 </script>
 
-<a class="voltar" href="#/campanhas">← Campanhas</a>
-
 {#if editando}
   <form class="cartao alto" onsubmit={salvar}>
     <div class="capa">
@@ -117,7 +115,7 @@
     </div>
     <div class="info">
       <h1>{campanha.nome}</h1>
-      <p class="fraco">Mestre: {souMestre ? 'você' : campanha.mestre_nome || '—'}</p>
+      <p class="fraco">Assimilador: {souMestre ? 'você' : campanha.mestre_nome || '—'}</p>
       <p class="descricao" class:vazia={!campanha.descricao}>
         {campanha.descricao || (souMestre ? 'Sem descrição ainda. Use Editar para escrever uma e escolher a capa.' : 'Sem descrição.')}
       </p>
@@ -134,7 +132,7 @@
 {/if}
 
 <section class="cartao">
-  <h2>Personagens ({campanha.campanha_jogadores.length})</h2>
+  <h2>Infectados ({campanha.campanha_jogadores.length})</h2>
   {#if minhaVaga}
     <label class="minha">
       Sua ficha nesta campanha
@@ -154,7 +152,7 @@
           <svelte:element this={abrir ? 'a' : 'div'} class="personagem" href={abrir ? `#/campanhas/${campanha.id}/${p.ficha}` : undefined}>
             <span class="retrato">{#if p.foto}<img src={p.foto} alt="" />{:else}{(p.nome || '?').trim()[0]}{/if}</span>
             <span class="texto">
-              <strong>{p.ficha ? p.nome || 'Sem nome' : 'Sem personagem'}</strong>
+              <strong>{p.ficha ? p.nome || 'Sem nome' : 'Sem Infectado'}</strong>
               {#if p.ocupacao}<small>{p.ocupacao}</small>{/if}
               <small class="nick">@{p.nick || 'jogador'}{p.jogador === eu ? ' (você)' : ''}</small>
             </span>
@@ -188,10 +186,6 @@
 {/if}
 
 <style>
-  .voltar {
-    color: #ece6df;
-    font-weight: 600;
-  }
   .alto {
     grid-template-columns: 260px minmax(0, 1fr);
     gap: 18px;

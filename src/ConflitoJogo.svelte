@@ -1,0 +1,340 @@
+<script>
+  import { rolarConflito } from './regras.js'
+  import { rolarElemento, investir, devolver, completa, ativar, falta, zerar, sucessosPara } from './conflito.js'
+
+  // Modo de ativação: rola os dados do Conflito e de cada Ameaça e investe os pontos nas ativações.
+  // infectados = quantos estão na cena (para os Sucessos dos objetivos); onmudou = salvar
+  let { c = $bindable(), infectados = 1, onmudou } = $props()
+  const NOME = { A: 'Sucesso', B: 'Adaptação', C: 'Pressão' }
+  const ICONE = { A: 'sucesso', B: 'adaptacao', C: 'pressao' }
+  const TIPOS = ['A', 'B', 'C']
+
+  let n = $state(infectados)
+  const feito = (deu) => deu && onmudou()
+  function rolar(el) {
+    rolarElemento(el, rolarConflito)
+    onmudou()
+  }
+  function disparar(quem, at) {
+    if (!ativar(at)) return
+    c.registro = [`${quem}: ${at.nome || 'ativação sem nome'}`, ...(c.registro ?? [])].slice(0, 12)
+    onmudou()
+  }
+  function encerrar() {
+    if (!confirm('Zerar rolagens, pontos soltos e tudo o que foi investido nas ativações?')) return
+    zerar(c)
+    onmudou()
+  }
+  const soltos = (el) => TIPOS.reduce((s, k) => s + (el.pontos?.[k] || 0), 0)
+</script>
+
+{#snippet icone(k)}<img class="icone" src="./simbolos/{ICONE[k]}.svg" alt={NOME[k]} title={NOME[k]} />{/snippet}
+
+{#snippet elemento(el, titulo, quem)}
+  <section class="cartao elemento">
+    <header>
+      <div>
+        <small class="tipo">{titulo}</small>
+        <h2>{quem}</h2>
+        {#if el.descricao}<p class="fraco">{el.descricao}</p>{/if}
+      </div>
+      <button class="principal" onclick={() => rolar(el)} disabled={!(el.d6 || el.d10 || el.d12)}>
+        Rolar {[['d6', el.d6], ['d10', el.d10], ['d12', el.d12]].filter(([, q]) => q).map(([d, q]) => q + d).join(' + ') || 'sem dados'}
+      </button>
+    </header>
+
+    {#if el.rolagem?.length}
+      <div class="dados" aria-label="Dados rolados">
+        {#each el.rolagem as d}
+          <span class="dado {d.dado}" title={d.dado}>
+            <small>{d.dado}</small>
+            {#each [...d.simbolos] as k}{@render icone(k)}{:else}<span class="vazio">—</span>{/each}
+          </span>
+        {/each}
+      </div>
+    {/if}
+    <p class="pontos" class:sobra={soltos(el) > 0}>
+      Pontos para investir:
+      {#each TIPOS as k}<span class="ponto">{@render icone(k)} {el.pontos?.[k] || 0}</span>{/each}
+      {#if soltos(el) > 0}<small>clique nos custos abaixo para investir</small>{/if}
+    </p>
+
+    <div class="ativacoes">
+      {#each el.ativacoes as at}
+        {@const pronta = completa(at)}
+        <div class="ativacao" class:pronta>
+          <div class="linha-at">
+            <strong>{at.nome || 'Ativação sem nome'}</strong>
+            <span class="custos">
+              {#each TIPOS as k}
+                {#if at[k]}
+                  <span class="custo">
+                    <button class="menos" disabled={!at.investido?.[k]} onclick={() => feito(devolver(el, at, k))} aria-label="Devolver 1 {NOME[k]} de {at.nome}">−</button>
+                    <button class="investir" disabled={!el.pontos?.[k] || !falta(at, k)} onclick={() => feito(investir(el, at, k))} aria-label="Investir 1 {NOME[k]} em {at.nome}">
+                      {@render icone(k)} {at.investido?.[k] || 0}/{at[k]}
+                    </button>
+                  </span>
+                {/if}
+              {/each}
+            </span>
+            {#if pronta}<button class="ativar" onclick={() => disparar(quem, at)}>Ativar</button>{/if}
+          </div>
+          {#if at.efeito}<p class="efeito">{at.efeito}</p>{/if}
+        </div>
+      {:else}
+        <p class="fraco">Sem ativações. Use Editar conflito para criar.</p>
+      {/each}
+    </div>
+  </section>
+{/snippet}
+
+<div class="jogo">
+  <div class="coluna">
+    {#if c.conceito}<p class="conceito">{c.conceito}</p>{/if}
+    {@render elemento(c, 'Conflito', c.nome || 'Conflito sem nome')}
+    {#each c.ameacas as am}
+      {@render elemento(am, `Ameaça${am.neutralizacao ? ` · Neutralizar: ${am.neutralizacao} Sucessos` : ''}`, am.nome || 'Ameaça sem nome')}
+    {/each}
+  </div>
+
+  <aside class="coluna">
+    <section class="cartao">
+      <h2>Objetivos</h2>
+      <label class="n">Infectados na cena <input class="campo" type="number" min="1" max="12" bind:value={n} /></label>
+      {#each [['Principais', c.principais], ['Secundários', c.secundarios]] as [rotulo, lista]}
+        {#if lista.length}
+          <h3>{rotulo}</h3>
+          <ul>
+            {#each lista as ob}
+              <li>
+                <span>{ob.nome || 'Sem nome'}</span>
+                <b>{sucessosPara(ob, n || 1)} {@render icone('A')}</b>
+                {#if ob.efeito}<small>{ob.efeito}</small>{/if}
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      {/each}
+    </section>
+
+    {#if c.condicionantes.length}
+      <section class="cartao">
+        <h2>Condicionantes</h2>
+        <ul>
+          {#each c.condicionantes as co}<li><span>{co.nome || 'Sem nome'}</span>{#if co.efeito}<small>{co.efeito}</small>{/if}</li>{/each}
+        </ul>
+      </section>
+    {/if}
+
+    <section class="cartao">
+      <h2>Ativações disparadas</h2>
+      {#each c.registro ?? [] as r}<p class="registro">{r}</p>{:else}<p class="fraco">Nenhuma ainda.</p>{/each}
+      <button class="secundario" onclick={encerrar}>Zerar o Conflito</button>
+    </section>
+  </aside>
+</div>
+
+<style>
+  .jogo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 14px;
+    align-items: start;
+  }
+  @media (max-width: 860px) {
+    .jogo {
+      grid-template-columns: 1fr;
+    }
+  }
+  .coluna {
+    display: grid;
+    gap: 14px;
+  }
+  .conceito {
+    margin: 0;
+    white-space: pre-line;
+    color: #c9bfb5;
+  }
+  .elemento header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: space-between;
+    align-items: start;
+  }
+  .elemento h2 {
+    margin: 0;
+  }
+  .tipo {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #d9a066;
+  }
+  .icone {
+    width: 18px;
+    height: 18px;
+    vertical-align: -4px;
+  }
+  .dados {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .dado {
+    position: relative;
+    min-width: 44px;
+    height: 44px;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    padding: 10px 5px 2px;
+    border: 2px solid #3a3532;
+    border-radius: 6px;
+    background: #1f1c1b;
+  }
+  .dado.d10 {
+    border-radius: 12px;
+  }
+  .dado.d12 {
+    border-radius: 50%;
+    min-width: 50px;
+    height: 50px;
+  }
+  .dado small {
+    position: absolute;
+    top: 1px;
+    left: 4px;
+    font-size: 0.55rem;
+    color: #9a8f85;
+  }
+  .vazio {
+    color: #6b625b;
+  }
+  .pontos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    align-items: center;
+    margin: 0;
+    color: #9a8f85;
+  }
+  .pontos.sobra {
+    color: #ece6df;
+  }
+  .ponto {
+    font-weight: 700;
+    font-size: 1.05rem;
+  }
+  .pontos small {
+    color: #d9a066;
+  }
+  .ativacoes {
+    display: grid;
+    gap: 8px;
+  }
+  .ativacao {
+    border: 1px solid #3a3532;
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+  .ativacao.pronta {
+    border-color: #d9a066;
+    background: #d9a0661a;
+  }
+  .linha-at {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    align-items: center;
+  }
+  .linha-at strong {
+    flex: 1 1 140px;
+  }
+  .custos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .custo {
+    display: inline-flex;
+    border: 1px solid #3a3532;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .custo button {
+    background: none;
+    border: 0;
+    color: #ece6df;
+    padding: 4px 8px;
+    font-weight: 600;
+  }
+  .custo .menos {
+    border-right: 1px solid #3a3532;
+    color: #9a8f85;
+  }
+  .custo button:not(:disabled):hover {
+    background: #d9a06633;
+  }
+  .custo button:disabled {
+    opacity: 0.45;
+  }
+  .ativar {
+    background: #d9a066;
+    color: #1b1918;
+    border: 0;
+    border-radius: 4px;
+    padding: 5px 14px;
+    font-weight: 700;
+  }
+  .efeito {
+    margin: 4px 0 0;
+    font-size: 0.88rem;
+    color: #c9bfb5;
+    white-space: pre-line;
+  }
+  h3 {
+    margin: 4px 0;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #9a8f85;
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+  }
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 8px;
+  }
+  li small {
+    flex-basis: 100%;
+    color: #9a8f85;
+  }
+  .n {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+  .n input {
+    width: 4em;
+  }
+  .registro {
+    margin: 0;
+    padding: 4px 0;
+    border-bottom: 1px solid #3a3532;
+    font-size: 0.9rem;
+  }
+  .cartao > .secundario {
+    justify-self: start;
+  }
+</style>

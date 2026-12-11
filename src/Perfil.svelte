@@ -40,7 +40,7 @@
 
   async function excluir() {
     const resposta = prompt(
-      'Isso apaga a sua conta, todas as suas fichas e as campanhas que você mestra. Não tem volta.\n\nPara confirmar, digite EXCLUIR:'
+      'Isso apaga a sua conta, todas as suas fichas e as campanhas em que você é o Assimilador. Não tem volta.\n\nPara confirmar, digite EXCLUIR:'
     )
     if (resposta?.trim().toUpperCase() !== 'EXCLUIR') return
     msgExcluir = await tentar('excluir', excluirConta)
@@ -55,7 +55,7 @@
 
   <form class="cartao" onsubmit={salvarNome}>
     <h2>Nome de exibição</h2>
-    <p class="fraco">É como você aparece no topo e para o mestre e os outros jogadores nas campanhas.</p>
+    <p class="fraco">É como você aparece no topo e para o Assimilador e os outros jogadores nas campanhas.</p>
     <div class="linha">
       <label>
         Nome
@@ -94,7 +94,7 @@
 
   <section class="cartao perigosa">
     <h2>Excluir conta</h2>
-    <p class="fraco">Apaga a conta, todas as suas fichas e as campanhas que você mestra. Não dá para desfazer.</p>
+    <p class="fraco">Apaga a conta, todas as suas fichas e as campanhas em que você é o Assimilador. Não dá para desfazer.</p>
     <div class="linha">
       <button class="perigo" onclick={excluir} disabled={ocupado === 'excluir'}>
         {ocupado === 'excluir' ? 'Excluindo…' : 'Excluir minha conta'}

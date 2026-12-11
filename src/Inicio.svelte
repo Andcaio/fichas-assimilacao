@@ -27,7 +27,7 @@
       <strong>{c.nome}</strong>
       <small>
         {#if c.mestre === eu}{c.campanha_jogadores.length} jogador(es) · código {c.codigo}
-        {:else}Mestre {c.mestre_nome || '—'} · {vaga?.ficha ? nomeFicha(vaga.ficha) : 'sem ficha'}{/if}
+        {:else}Assimilador {c.mestre_nome || '—'} · {vaga?.ficha ? nomeFicha(vaga.ficha) : 'sem ficha'}{/if}
       </small>
     </span>
   </a>
@@ -68,13 +68,13 @@
 
     {#if usuario}
       <section>
-        <header><h2>Mestrando</h2><a href="#/campanhas">Todas →</a></header>
-        {#each mestrando as c (c.id)}{@render campanha(c)}{:else}{@render vazioCampanhas('Você não mestra nenhuma campanha.')}{/each}
+        <header><h2>Assimilando</h2><a href="#/campanhas">Todas →</a></header>
+        {#each mestrando as c (c.id)}{@render campanha(c)}{:else}{@render vazioCampanhas('Você não é Assimilador de nenhuma campanha.')}{/each}
       </section>
 
       <section>
         <header><h2>Participando</h2><a href="#/campanhas">Todas →</a></header>
-        {#each jogando as c (c.id)}{@render campanha(c)}{:else}{@render vazioCampanhas('Entre numa campanha com o código do mestre.')}{/each}
+        {#each jogando as c (c.id)}{@render campanha(c)}{:else}{@render vazioCampanhas('Entre numa campanha com o código do Assimilador.')}{/each}
       </section>
     {/if}
   </div>

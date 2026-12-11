@@ -677,6 +677,10 @@ const dados = (n, dado, sorteio) =>
 
 export const rolar = (d6, d10, sorteio = Math.random) => [...dados(d6, 'd6', sorteio), ...dados(d10, 'd10', sorteio)]
 
+// Conflitos e Ameaças rolam qualquer mistura de d6, d10 e d12 (pág. 206)
+export const rolarConflito = (d6, d10, d12, sorteio = Math.random) =>
+  [...dados(d6, 'd6', sorteio), ...dados(d10, 'd10', sorteio), ...dados(d12, 'd12', sorteio)]
+
 // Rolagem assimilada: gasta 1 Ponto de Assimilação e soma dois Instintos (podem ser o mesmo), em d12
 export const rolarAssimilada = (n, sorteio = Math.random) => dados(n, 'd12', sorteio)
 

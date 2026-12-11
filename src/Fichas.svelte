@@ -213,7 +213,7 @@
   {/if}
 {:else if usuario && id.startsWith('campanhas')}
   <!-- lendo a ficha de um jogador (campanhas/<id>/<ficha>), a tela tem a barra dela -->
-  {#if id.split('/').length < 3}<Topo rota={id} {usuario} {onsair} />{/if}
+  {#if id.split('/').length < 3 || ['conflitos', 'npcs'].includes(id.split('/')[2])}<Topo rota={id} {usuario} {onsair} />{/if}
   <Campanhas {usuario} {fichas} rota={id} />
 {:else if usuario && id === 'perfil'}
   <Topo rota={id} {usuario} {onsair} />

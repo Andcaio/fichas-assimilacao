@@ -1,0 +1,132 @@
+<script>
+  import Painel from './Painel.svelte'
+  import { novaFicha, atualizar, encerrarCriacao } from './regras.js'
+  import * as banco from './banco.js'
+
+  // Ficha de um NPC (personagem do Assimilador): a mesma ficha dos Infectados (pág. 222),
+  // guardada na campanha e visível só para o Assimilador. id = 'novo' ou o id salvo
+  let { campanha, id } = $props()
+  const voltar = `#/campanhas/${campanha.id}/npcs`
+
+  let f = $state(null)
+  let original = $state('')
+  let editando = $state(false)
+  let erro = $state('')
+  let salvando = $state(false)
+
+  if (id === 'novo') {
+    f = { ...novaFicha(), escrita: false, nova: false } // criação normal (7 de Experiência) até o 1º Salvar
+    editando = true
+    original = JSON.stringify(f)
+  } else {
+    banco.listarMaterial('npcs', campanha.id).then(
+      (lista) => {
+        const achado = lista.find((x) => x.id === id)
+        f = achado ? atualizar(achado.dados) : false
+        original = JSON.stringify(f)
+      },
+      (e) => (erro = banco.traduzir(e))
+    )
+  }
+  const mudou = $derived(f && JSON.stringify(f) !== original)
+  // como na ficha dos Infectados: Editar guarda uma cópia para o Cancelar; fora da edição
+  // (dano, pontos, rolagens) cada mudança salva sozinha
+  let copia = null
+  function editar() {
+    copia = original
+    editando = true
+  }
+  function cancelar() {
+    if (mudou && !confirm('Descartar as alterações feitas desde que clicou em Editar?')) return
+    f = JSON.parse(copia)
+    editando = false
+  }
+  let espera
+  $effect(() => {
+    if (!mudou || editando || id === 'novo') return
+    clearTimeout(espera)
+    espera = setTimeout(() => (salvando ? null : salvar()), 800)
+  })
+
+  async function salvar() {
+    if (f.criacao) encerrarCriacao(f)
+    salvando = true
+    erro = ''
+    try {
+      const novoId = id === 'novo' ? crypto.randomUUID() : id
+      const dados = $state.snapshot(f)
+      await banco.salvarMaterial('npcs', campanha.id, novoId, dados)
+      original = JSON.stringify(dados)
+      editando = false
+      copia = null
+      if (id === 'novo') location.hash = `/campanhas/${campanha.id}/npcs/${novoId}`
+    } catch (falha) {
+      erro = banco.traduzir(falha)
+    } finally {
+      salvando = false
+    }
+  }
+  async function apagar() {
+    if (!confirm(`Apagar o NPC "${f.nome || 'Sem nome'}"? Não dá para desfazer.`)) return
+    try {
+      if (id !== 'novo') await banco.apagarMaterial('npcs', id)
+      location.hash = voltar.slice(1)
+    } catch (falha) {
+      erro = banco.traduzir(falha)
+    }
+  }
+</script>
+
+<svelte:window onbeforeunload={(e) => mudou && e.preventDefault()} />
+
+<nav class="barra">
+  <a href={voltar}>← NPCs de {campanha.nome}</a>
+  {#if f}
+    <span class="acoes botoes">
+      {#if editando}
+        {#if mudou}<small>Alterações não salvas</small>{/if}
+        {#if id !== 'novo'}<button class="secundario" onclick={cancelar}>Cancelar</button>{/if}
+        <button class="principal" onclick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar'}</button>
+      {:else}
+        <small>{salvando ? 'Salvando…' : mudou ? 'Salvando em instantes…' : '✓ Salvo · só você vê'}</small>
+        <button class="secundario" onclick={editar}>Editar</button>
+      {/if}
+      <button class="perigo" onclick={apagar}>Apagar</button>
+    </span>
+  {/if}
+</nav>
+{#if erro}<p class="pagina erro" role="alert">{erro}</p>{/if}
+
+{#if f === null}
+  <p class="pagina fraco">{erro ? '' : 'Carregando…'}</p>
+{:else if f === false}
+  <p class="pagina fraco">Esse NPC não existe mais.</p>
+{:else}
+  <Painel bind:ficha={f} {editando} />
+{/if}
+
+<style>
+  .barra {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 14px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .barra a {
+    color: #ece6df;
+    font-weight: 600;
+  }
+  .acoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  small {
+    color: #d9a066;
+  }
+</style>

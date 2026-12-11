@@ -127,3 +127,28 @@ create policy "jogador sai ou mestre tira" on public.campanha_jogadores for dele
 -- O mestre lê as fichas que os jogadores escolheram nas campanhas dele (editar continua só com o dono)
 drop policy if exists "mestre le" on public.fichas;
 create policy "mestre le" on public.fichas for select to authenticated using (public.ficha_na_minha_mesa(id));
+
+-- ===== Material do Assimilador: Conflitos e NPCs =====
+-- Só o Assimilador (mestre) da campanha lê, cria, edita e apaga. Os jogadores não enxergam nem o que existe.
+create table if not exists public.conflitos (
+  id uuid primary key default gen_random_uuid(),
+  campanha uuid not null references public.campanhas (id) on delete cascade,
+  dados jsonb not null default '{}' check (pg_column_size(dados) <= 200000),
+  atualizado timestamptz not null default now()
+);
+create table if not exists public.npcs (
+  id uuid primary key default gen_random_uuid(),
+  campanha uuid not null references public.campanhas (id) on delete cascade,
+  dados jsonb not null default '{}' check (pg_column_size(dados) <= 500000), -- ficha completa, com retrato
+  atualizado timestamptz not null default now()
+);
+revoke all on public.conflitos, public.npcs from anon;
+grant select, insert, update, delete on public.conflitos, public.npcs to authenticated;
+alter table public.conflitos enable row level security;
+alter table public.npcs enable row level security;
+drop policy if exists "so o assimilador" on public.conflitos;
+drop policy if exists "so o assimilador" on public.npcs;
+create policy "so o assimilador" on public.conflitos for all to authenticated
+  using (public.eh_mestre(campanha)) with check (public.eh_mestre(campanha));
+create policy "so o assimilador" on public.npcs for all to authenticated
+  using (public.eh_mestre(campanha)) with check (public.eh_mestre(campanha));

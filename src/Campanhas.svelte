@@ -1,13 +1,19 @@
 <script>
   import Painel from './Painel.svelte'
   import Campanha from './Campanha.svelte'
+  import Material from './Material.svelte'
+  import Conflito from './Conflito.svelte'
+  import Npc from './Npc.svelte'
   import { atualizar } from './regras.js'
   import * as banco from './banco.js'
 
   // rota: campanhas | campanhas/<id> | campanhas/<id>/<ficha> (o mestre lendo a ficha de um jogador)
+  //       campanhas/<id>/conflitos|npcs[/<item>|/novo] (material só do Assimilador)
   // fichas = as fichas desta conta (para escolher qual levar para a mesa)
   let { usuario, fichas, rota } = $props()
   const partes = $derived(rota.split('/'))
+  const sub = $derived(['conflitos', 'npcs'].includes(partes[2]) ? partes[2] : '')
+  const fichaVista = $derived(sub ? '' : partes[2])
   const eu = usuario.id
 
   let lista = $state([])
@@ -72,7 +78,7 @@
   let daMesa = $state([])
   let mesaPronta = $state(false)
   $effect(() => {
-    const ids = souMestre && partes[2] ? jogadores.map((j) => j.ficha).filter(Boolean) : []
+    const ids = souMestre && fichaVista ? jogadores.map((j) => j.ficha).filter(Boolean) : []
     mesaPronta = false
     banco.fichasDaMesa(ids).then(
       (f) => ((daMesa = f.map(atualizar)), (mesaPronta = true)),
@@ -82,14 +88,14 @@
   // cópia para ler no painel: mexer nela não muda a ficha do jogador
   let vista = $state(null)
   $effect(() => {
-    const f = daMesa.find((x) => x.id === partes[2])
+    const f = daMesa.find((x) => x.id === fichaVista)
     vista = f ? { ...$state.snapshot(f), travada: true } : null
   })
-  const donoVista = $derived(jogadores.find((j) => j.ficha === partes[2])?.nome || 'jogador')
+  const donoVista = $derived(jogadores.find((j) => j.ficha === fichaVista)?.nome || 'jogador')
 
 </script>
 
-{#if partes[2]}
+{#if fichaVista}
   <!-- ficha de um jogador, só para ler -->
   <nav class="barra">
     <span><a href="#/" title="Ir para o Início">⌂ Início</a> · <a href="#/campanhas/{partes[1]}">← {aberta?.nome ?? 'Campanha'}</a></span>
@@ -100,10 +106,35 @@
   {:else}
     <p class="pagina fraco">{carregando || !mesaPronta ? 'Carregando…' : 'Essa ficha não está mais nesta campanha.'}</p>
   {/if}
+{:else if sub && partes[3] && aberta && souMestre}
+  {#key partes[3]}
+    {#if sub === 'npcs'}
+      <Npc campanha={aberta} id={partes[3]} />
+    {:else}
+      <main class="pagina"><Conflito campanha={aberta} id={partes[3]} /></main>
+    {/if}
+  {/key}
 {:else if partes[1]}
   <main class="pagina">
     {#if aberta}
-      <Campanha campanha={aberta} {usuario} {minhas} onmudou={carregar} />
+      <nav class="abas">
+        <a class="voltar" href="#/campanhas">← Campanhas</a>
+        {#if souMestre}
+          <span class="lista-abas" aria-label="Partes da campanha">
+            {#each [['', 'Campanha'], ['conflitos', 'Conflitos'], ['npcs', 'NPCs']] as [s, rotulo]}
+              <a href="#/campanhas/{aberta.id}{s ? '/' + s : ''}" class:atual={sub === s} aria-current={sub === s ? 'page' : undefined}>{rotulo}</a>
+            {/each}
+            <small>Conflitos e NPCs: só você vê</small>
+          </span>
+        {/if}
+      </nav>
+      {#if !sub}
+        <Campanha campanha={aberta} {usuario} {minhas} onmudou={carregar} />
+      {:else if souMestre}
+        <Material campanha={aberta} tabela={sub} />
+      {:else}
+        <p class="fraco">Esta parte é só do Assimilador da campanha.</p>
+      {/if}
     {:else}
       <a class="voltar" href="#/campanhas">← Campanhas</a>
       <p class="fraco">{carregando ? 'Carregando…' : 'Campanha não encontrada (ou você não faz parte dela).'}</p>
@@ -116,7 +147,7 @@
     <div class="dois">
       <form class="cartao" onsubmit={criar}>
         <h2>Nova campanha</h2>
-        <p class="fraco">Você é o mestre e recebe um código para convidar os jogadores.</p>
+        <p class="fraco">Você é o Assimilador e recebe um código para convidar os jogadores.</p>
         <label>
           Nome da campanha
           <input class="campo" maxlength="80" required bind:value={nomeNova} />
@@ -126,7 +157,7 @@
       <form class="cartao" onsubmit={entrar}>
         <h2>Entrar numa campanha</h2>
         <label>
-          Código do mestre
+          Código do Assimilador
           <input class="campo codigo-campo" maxlength="6" required bind:value={codigo} autocomplete="off" />
         </label>
         <label>
@@ -144,7 +175,7 @@
     {#if carregando}
       <p class="fraco">Carregando…</p>
     {:else}
-      {#each [['Você mestra', lista.filter((c) => c.mestre === eu)], ['Você joga', lista.filter((c) => c.mestre !== eu)]] as [titulo, grupo]}
+      {#each [['Como Assimilador', lista.filter((c) => c.mestre === eu)], ['Como jogador', lista.filter((c) => c.mestre !== eu)]] as [titulo, grupo]}
         {#if grupo.length}
           <h2>{titulo}</h2>
           {#each grupo as c (c.id)}
@@ -153,13 +184,13 @@
               <strong>{c.nome}</strong>
               <small>
                 {#if c.mestre === eu}{c.campanha_jogadores.length} jogador(es) · código {c.codigo}
-                {:else}Mestre: {c.mestre_nome || '—'} · {vaga?.ficha ? nomeFicha(vaga.ficha) : 'sem ficha escolhida'}{/if}
+                {:else}Assimilador: {c.mestre_nome || '—'} · {vaga?.ficha ? nomeFicha(vaga.ficha) : 'sem ficha escolhida'}{/if}
               </small>
             </a>
           {/each}
         {/if}
       {:else}
-        <p class="fraco">Nenhuma campanha ainda. Crie uma ou entre com o código do seu mestre.</p>
+        <p class="fraco">Nenhuma campanha ainda. Crie uma ou entre com o código do seu Assimilador.</p>
       {/each}
     {/if}
   </main>
@@ -190,6 +221,35 @@
   }
   small {
     color: #9a8f85;
+  }
+  .abas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .lista-abas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .lista-abas a {
+    padding: 5px 14px;
+    border: 1px solid #3a3532;
+    border-radius: 999px;
+    color: #c9bfb5;
+    text-decoration: none;
+  }
+  .lista-abas a:hover {
+    border-color: #d9a066;
+  }
+  .lista-abas a.atual {
+    background: #d9a066;
+    border-color: #d9a066;
+    color: #1b1918;
+    font-weight: 600;
   }
   .voltar,
   .barra a {

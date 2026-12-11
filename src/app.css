@@ -94,29 +94,29 @@ button {
 .pagina .linha > label {
   flex: 1 1 160px;
 }
-.pagina .principal,
-.pagina .secundario,
-.pagina .perigo {
+:is(.pagina, .botoes) .principal,
+:is(.pagina, .botoes) .secundario,
+:is(.pagina, .botoes) .perigo {
   border-radius: 4px;
   padding: 7px 16px;
   font-weight: 600;
 }
-.pagina .principal {
+:is(.pagina, .botoes) .principal {
   background: var(--vermelho);
   color: #fff;
   border: 0;
 }
-.pagina .secundario {
+:is(.pagina, .botoes) .secundario {
   background: none;
   border: 1px solid #3a3532;
   color: #ece6df;
 }
-.pagina .perigo {
+:is(.pagina, .botoes) .perigo {
   background: none;
   border: 1px solid #e05d52;
   color: #e05d52;
 }
-.pagina button:disabled {
+:is(.pagina, .botoes) button:disabled {
   opacity: 0.6;
 }
 .pagina .erro {

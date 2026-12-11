@@ -53,6 +53,12 @@ export const tirarDaMesa = async (campanha, jogador) =>
 export const apagarCampanha = async (id) => ok(await supabase.from('campanhas').delete().eq('id', id))
 // mestre: nome, descricao e capa
 export const editarCampanha = async (id, campos) => ok(await supabase.from('campanhas').update(campos).eq('id', id))
+// material do Assimilador ('conflitos' ou 'npcs'): o banco só entrega ao mestre da campanha
+export const listarMaterial = async (tabela, campanha) =>
+  ok(await supabase.from(tabela).select('id, dados, atualizado').eq('campanha', campanha).order('atualizado', { ascending: false }))
+export const salvarMaterial = async (tabela, campanha, id, dados) =>
+  ok(await supabase.from(tabela).upsert({ id, campanha, dados, atualizado: new Date().toISOString() }))
+export const apagarMaterial = async (tabela, id) => ok(await supabase.from(tabela).delete().eq('id', id))
 // nome, ocupação e retrato dos personagens da mesa, com o nick de cada dono (para todos da mesa)
 export const personagens = async (campanha) => ok(await supabase.rpc('personagens_da_mesa', { c: campanha }))
 // fichas que o mestre pode ler (as escolhidas na mesa dele)
