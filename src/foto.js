@@ -1,9 +1,9 @@
 // Retrato do personagem: reduzido a 320px em JPEG, porque tudo fica no localStorage (limite de ~5 MB).
-// Devolve o data URL, ou null (com aviso) se o navegador não abrir a imagem.
-export async function lerFoto(arquivo) {
+// A capa da campanha usa lado maior (fica só no banco). Devolve o data URL, ou null (com aviso) se não abrir.
+export async function lerFoto(arquivo, lado = 320) {
   try {
     const img = await createImageBitmap(arquivo)
-    const escala = Math.min(1, 320 / Math.max(img.width, img.height))
+    const escala = Math.min(1, lado / Math.max(img.width, img.height))
     const tela = document.createElement('canvas')
     tela.width = Math.round(img.width * escala)
     tela.height = Math.round(img.height * escala)

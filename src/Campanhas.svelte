@@ -1,5 +1,6 @@
 <script>
   import Painel from './Painel.svelte'
+  import Campanha from './Campanha.svelte'
   import { atualizar } from './regras.js'
   import * as banco from './banco.js'
 
@@ -66,15 +67,16 @@
   const aberta = $derived(lista.find((c) => c.id === partes[1]))
   const souMestre = $derived(aberta?.mestre === eu)
   const jogadores = $derived(aberta?.campanha_jogadores ?? [])
-  const minhaVaga = $derived(jogadores.find((j) => j.jogador === eu))
 
   // o mestre lê as fichas da mesa (o banco só entrega a ele)
   let daMesa = $state([])
+  let mesaPronta = $state(false)
   $effect(() => {
-    const ids = souMestre ? jogadores.map((j) => j.ficha).filter(Boolean) : []
+    const ids = souMestre && partes[2] ? jogadores.map((j) => j.ficha).filter(Boolean) : []
+    mesaPronta = false
     banco.fichasDaMesa(ids).then(
-      (f) => (daMesa = f.map(atualizar)),
-      (e) => (erro = banco.traduzir(e))
+      (f) => ((daMesa = f.map(atualizar)), (mesaPronta = true)),
+      (e) => ((erro = banco.traduzir(e)), (mesaPronta = true))
     )
   })
   // cópia para ler no painel: mexer nela não muda a ficha do jogador
@@ -85,27 +87,6 @@
   })
   const donoVista = $derived(jogadores.find((j) => j.ficha === partes[2])?.nome || 'jogador')
 
-  async function trocarFicha(ficha) {
-    if ((await fazer(() => banco.escolherFicha(aberta.id, eu, ficha))) !== undefined) carregar()
-  }
-  async function tirar(j) {
-    const sair = j.jogador === eu
-    if (!confirm(sair ? `Sair da campanha "${aberta.nome}"?` : `Tirar ${j.nome || 'este jogador'} da campanha?`)) return
-    if ((await fazer(() => banco.tirarDaMesa(aberta.id, j.jogador))) === undefined) return
-    if (sair) location.hash = '/campanhas'
-    else carregar()
-  }
-  async function apagar() {
-    if (!confirm(`Apagar a campanha "${aberta.nome}"? Os jogadores saem dela; as fichas deles continuam.`)) return
-    if ((await fazer(() => banco.apagarCampanha(aberta.id))) !== undefined) location.hash = '/campanhas'
-  }
-
-  let copiado = $state(false)
-  async function copiar() {
-    await navigator.clipboard.writeText(aberta.codigo)
-    copiado = true
-    setTimeout(() => (copiado = false), 1500)
-  }
 </script>
 
 {#if partes[2]}
@@ -117,71 +98,17 @@
   {#if vista}
     {#key vista.id}<Painel bind:ficha={vista} editando={false} />{/key}
   {:else}
-    <p class="pagina fraco">{carregando ? 'Carregando…' : 'Essa ficha não está mais nesta campanha.'}</p>
+    <p class="pagina fraco">{carregando || !mesaPronta ? 'Carregando…' : 'Essa ficha não está mais nesta campanha.'}</p>
   {/if}
 {:else if partes[1]}
   <main class="pagina">
-    <a class="voltar" href="#/campanhas">← Campanhas</a>
     {#if aberta}
-      <h1>{aberta.nome}</h1>
-      <p class="fraco">Mestre: {souMestre ? 'você' : aberta.mestre_nome || '—'}</p>
-
-      {#if souMestre}
-        <section class="cartao">
-          <h2>Convite</h2>
-          <p class="fraco">Passe este código para os jogadores. Eles entram em Campanhas → Entrar numa campanha.</p>
-          <div class="linha">
-            <span class="codigo">{aberta.codigo}</span>
-            <button class="secundario" onclick={copiar}>{copiado ? 'Copiado!' : 'Copiar código'}</button>
-          </div>
-        </section>
-      {:else if minhaVaga}
-        <section class="cartao">
-          <h2>Sua ficha nesta campanha</h2>
-          <label>
-            Ficha
-            <select class="campo" value={minhaVaga.ficha ?? ''} onchange={(e) => trocarFicha(e.currentTarget.value)} disabled={ocupado}>
-              <option value="">— nenhuma —</option>
-              {#each minhas as f (f.id)}<option value={f.id}>{f.nome || 'Sem nome'}</option>{/each}
-            </select>
-          </label>
-          <p class="fraco">O mestre vê a versão salva dessa ficha, sem poder mudar nada.</p>
-        </section>
-      {/if}
-
-      <section class="cartao">
-        <h2>Jogadores ({jogadores.length})</h2>
-        {#each jogadores as j (j.jogador)}
-          <div class="jogador">
-            <span>
-              <strong>{j.nome || 'Sem nome'}{j.jogador === eu ? ' (você)' : ''}</strong>
-              <small>
-                {#if !j.ficha}sem ficha escolhida
-                {:else if souMestre}<a href="#/campanhas/{aberta.id}/{j.ficha}">{nomeFicha(j.ficha, daMesa)} →</a>
-                {:else if j.jogador === eu}{nomeFicha(j.ficha)}
-                {:else}com ficha{/if}
-              </small>
-            </span>
-            {#if souMestre && j.jogador !== eu}
-              <button class="secundario" onclick={() => tirar(j)} disabled={ocupado}>Tirar</button>
-            {/if}
-          </div>
-        {:else}
-          <p class="fraco">Ninguém entrou ainda.</p>
-        {/each}
-      </section>
-
-      <div class="linha">
-        {#if souMestre}
-          <button class="perigo" onclick={apagar} disabled={ocupado}>Apagar campanha</button>
-        {:else if minhaVaga}
-          <button class="perigo" onclick={() => tirar(minhaVaga)} disabled={ocupado}>Sair da campanha</button>
-        {/if}
-      </div>
+      <Campanha campanha={aberta} {usuario} {minhas} onmudou={carregar} />
     {:else}
+      <a class="voltar" href="#/campanhas">← Campanhas</a>
       <p class="fraco">{carregando ? 'Carregando…' : 'Campanha não encontrada (ou você não faz parte dela).'}</p>
+      {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
     {/if}
-    {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
   </main>
 {:else}
   <main class="pagina">
@@ -282,27 +209,8 @@
   .barra small {
     color: #d9a066;
   }
-  .codigo {
-    font: 700 1.6rem var(--titulo);
-    letter-spacing: 0.2em;
-    color: #d9a066;
-  }
   .codigo-campo {
     text-transform: uppercase;
     letter-spacing: 0.2em;
-  }
-  .jogador {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    border-top: 1px solid #3a3532;
-    padding-top: 8px;
-  }
-  .jogador span {
-    display: grid;
-  }
-  .jogador a {
-    color: #d9a066;
   }
 </style>

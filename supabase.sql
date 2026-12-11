@@ -43,6 +43,10 @@ create table if not exists public.campanha_jogadores (
   primary key (campanha, jogador)
 );
 
+-- capa (imagem reduzida, em data URL) e descrição da campanha, editadas pelo mestre
+alter table public.campanhas add column if not exists descricao text not null default '' check (length(descricao) <= 2000);
+alter table public.campanhas add column if not exists capa text not null default '' check (length(capa) <= 400000);
+
 -- Funções de apoio das regras (security definer: consultam sem cair nas próprias regras, evitando laço)
 create or replace function public.eh_mestre(c uuid) returns boolean language sql stable security definer set search_path = '' as
   $$ select exists (select 1 from public.campanhas where id = c and mestre = auth.uid()) $$;
@@ -69,19 +73,33 @@ begin
   return c;
 end $$;
 
+-- Personagens da mesa para quem participa dela: só nome, ocupação e retrato de cada ficha, mais o nick do dono
+-- (a ficha inteira continua visível só para o dono e o mestre)
+create or replace function public.personagens_da_mesa(c uuid)
+returns table (jogador uuid, nick text, ficha text, nome text, ocupacao text, foto text)
+language sql stable security definer set search_path = '' as $$
+  select j.jogador, j.nome, j.ficha, f.dados ->> 'nome', f.dados ->> 'ocupacao', f.dados ->> 'foto'
+  from public.campanha_jogadores j
+  left join public.fichas f on f.id = j.ficha and f.dono = j.jogador
+  where j.campanha = c and (public.eh_mestre(c) or public.eh_jogador(c))
+  order by j.nome
+$$;
+
 -- Excluir a própria conta: apaga também as fichas, campanhas e participações (on delete cascade)
 create or replace function public.excluir_conta() returns void language sql security definer set search_path = '' as
   $$ delete from auth.users where id = auth.uid() $$;
 
 revoke all on function public.eh_mestre(uuid), public.eh_jogador(uuid), public.minha_ficha(text),
-  public.ficha_na_minha_mesa(text), public.entrar_campanha(text, text, text), public.excluir_conta() from public, anon;
+  public.ficha_na_minha_mesa(text), public.entrar_campanha(text, text, text), public.excluir_conta(),
+  public.personagens_da_mesa(uuid) from public, anon;
 grant execute on function public.eh_mestre(uuid), public.eh_jogador(uuid), public.minha_ficha(text),
-  public.ficha_na_minha_mesa(text), public.entrar_campanha(text, text, text), public.excluir_conta() to authenticated;
+  public.ficha_na_minha_mesa(text), public.entrar_campanha(text, text, text), public.excluir_conta(),
+  public.personagens_da_mesa(uuid) to authenticated;
 
 revoke all on public.campanhas, public.campanha_jogadores from anon;
 revoke all on public.campanhas, public.campanha_jogadores from authenticated;
 grant select, insert, delete on public.campanhas to authenticated;
-grant update (nome, mestre_nome) on public.campanhas to authenticated;
+grant update (nome, mestre_nome, descricao, capa) on public.campanhas to authenticated;
 grant select, delete on public.campanha_jogadores to authenticated;
 grant update (nome, ficha) on public.campanha_jogadores to authenticated; -- entrar só pela função
 alter table public.campanhas enable row level security;

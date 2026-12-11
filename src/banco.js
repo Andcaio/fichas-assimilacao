@@ -51,6 +51,10 @@ export const escolherFicha = async (campanha, jogador, ficha) =>
 export const tirarDaMesa = async (campanha, jogador) =>
   ok(await supabase.from('campanha_jogadores').delete().eq('campanha', campanha).eq('jogador', jogador))
 export const apagarCampanha = async (id) => ok(await supabase.from('campanhas').delete().eq('id', id))
+// mestre: nome, descricao e capa
+export const editarCampanha = async (id, campos) => ok(await supabase.from('campanhas').update(campos).eq('id', id))
+// nome, ocupação e retrato dos personagens da mesa, com o nick de cada dono (para todos da mesa)
+export const personagens = async (campanha) => ok(await supabase.rpc('personagens_da_mesa', { c: campanha }))
 // fichas que o mestre pode ler (as escolhidas na mesa dele)
 export const fichasDaMesa = async (ids) =>
   ids.length ? ok(await supabase.from('fichas').select('dados').in('id', ids)).map((l) => l.dados) : []
