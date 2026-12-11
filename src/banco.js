@@ -81,6 +81,18 @@ export function ouvirRolagens(campanha, fn, aoLigar = () => {}) {
     .subscribe()
   return () => supabase.removeChannel(canal)
 }
+// dados 3D ao vivo: canal privado da campanha, sem passar pela tabela (só a mesa ouve e fala:
+// regra em realtime.messages no supabase.sql). Quem envia não recebe de volta.
+export function canalDados(campanha, fn) {
+  const canal = supabase
+    .channel('dados:' + campanha, { config: { private: true, broadcast: { self: false } } })
+    .on('broadcast', { event: 'rolou' }, (m) => fn(m.payload))
+    .subscribe()
+  return {
+    enviar: (payload) => canal.send({ type: 'broadcast', event: 'rolou', payload }),
+    sair: () => supabase.removeChannel(canal)
+  }
+}
 // nome, ocupação e retrato dos personagens da mesa, com o nick de cada dono (para todos da mesa)
 export const personagens = async (campanha) => ok(await supabase.rpc('personagens_da_mesa', { c: campanha }))
 // fichas que o mestre pode ler (as escolhidas na mesa dele)

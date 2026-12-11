@@ -140,7 +140,7 @@
       ficha.instintoLiberado = true // passou pela mutação: Instintos podem subir com Experiência (pág. 248)
       mantidos = resultado.map((_, i) => i)
       teste = ficha.assimilar = false
-      mostrar(resultado, { roxo: true })
+      mostrar(resultado, { roxo: true, quem: ficha.nome || 'Infectado' })
       return
     }
     if (assimilada === 'paga') {
@@ -148,7 +148,7 @@
       assimilada = 'rolada'
     } else resultado = rolar(nInstinto, nAptidao)
     mantidos = []
-    mostrar(resultado, { roxo: usado.tipo !== 'normal' })
+    mostrar(resultado, { roxo: usado.tipo !== 'normal', quem: ficha.nome || 'Infectado' })
   }
   const manter = (i) => (mantidos = mantidos.includes(i) ? mantidos.filter((m) => m !== i) : [...mantidos, i])
 

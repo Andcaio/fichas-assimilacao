@@ -14,7 +14,7 @@
   const feito = (deu) => deu && onmudou()
   function rolar(el) {
     rolarElemento(el, rolarConflito)
-    mostrar(el.rolagem)
+    mostrar(el.rolagem, { quem: 'Assimilador' })
     onmudou()
   }
   function disparar(quem, at) {

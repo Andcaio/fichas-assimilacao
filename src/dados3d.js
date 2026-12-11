@@ -106,3 +106,18 @@ export function espalhar(n, S, larg, alt, sorteio = Math.random) {
   }
   return ps
 }
+
+// rolagem que chegou de outra pessoa da mesa: fica só com dados que existem e campos do tipo certo
+export function limparRolagem(p) {
+  if (!Array.isArray(p?.dados)) return null
+  const dados = p.dados
+    .filter((d) => FORMAS[d?.dado] && FORMAS.hasOwnProperty(d.dado))
+    .slice(0, 30)
+    .map(({ dado, simbolos, face }) => ({
+      dado,
+      simbolos: typeof simbolos === 'string' ? simbolos : '',
+      face: Number.isInteger(face) && face >= 1 && face <= LADOS[dado] ? face : undefined
+    }))
+  if (!dados.length) return null
+  return { dados, quem: typeof p.quem === 'string' ? p.quem.slice(0, 80) : '', roxo: p.roxo === true }
+}

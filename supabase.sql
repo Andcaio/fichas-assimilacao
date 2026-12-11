@@ -196,3 +196,21 @@ drop policy if exists "so quem escreveu" on public.anotacoes;
 create policy "so quem escreveu" on public.anotacoes for all to authenticated
   using (autor = auth.uid())
   with check (autor = auth.uid() and (public.eh_mestre(campanha) or public.eh_jogador(campanha)));
+
+-- ===== Dados 3D ao vivo =====
+-- O site manda cada rolagem num canal privado do Realtime chamado "dados:<id da campanha>".
+-- Só o Assimilador e os jogadores daquela campanha ouvem e enviam nesse canal.
+create or replace function public.eh_da_mesa_do_canal(topico text)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select case when topico ~ '^dados:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    then public.eh_mestre(substr(topico, 7)::uuid) or public.eh_jogador(substr(topico, 7)::uuid)
+    else false end
+$$;
+revoke all on function public.eh_da_mesa_do_canal(text) from public, anon;
+grant execute on function public.eh_da_mesa_do_canal(text) to authenticated;
+drop policy if exists "mesa ouve os dados" on realtime.messages;
+create policy "mesa ouve os dados" on realtime.messages for select to authenticated
+  using (realtime.messages.extension = 'broadcast' and public.eh_da_mesa_do_canal(realtime.topic()));
+drop policy if exists "mesa joga os dados" on realtime.messages;
+create policy "mesa joga os dados" on realtime.messages for insert to authenticated
+  with check (realtime.messages.extension = 'broadcast' and public.eh_da_mesa_do_canal(realtime.topic()));

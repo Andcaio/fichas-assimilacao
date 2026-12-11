@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { FORMAS, faceDe, matrizFinal, espalhar } from './dados3d.js'
+import { FORMAS, faceDe, matrizFinal, espalhar, limparRolagem } from './dados3d.js'
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const perto = (a, b, msg, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol, `${msg}: ${a} ≠ ${b}`)
@@ -52,4 +52,17 @@ test('dados 3D: espalha os dados dentro da área sem encostar um no outro', () =
       for (let j = 0; j < i; j++) assert.ok(Math.hypot(ps[i][0] - ps[j][0], ps[i][1] - ps[j][1]) >= 2 * S, `${n} dados: encostaram`)
   }
   assert.deepEqual(espalhar(2, 50, 100, 100, sorteio), [[0, 0], [0, 0]]) // sem espaço: tudo no centro, sem quebrar
+})
+
+test('dados 3D: rolagem vinda de outra pessoa só passa com dados que dá para desenhar', () => {
+  assert.deepEqual(limparRolagem({ quem: 'Rita', roxo: true, dados: [{ dado: 'd12', simbolos: 'ABBC', face: 11 }] }), {
+    quem: 'Rita',
+    roxo: true,
+    dados: [{ dado: 'd12', simbolos: 'ABBC', face: 11 }]
+  })
+  const r = limparRolagem({ quem: 5, roxo: 'sim', dados: [{ dado: 'd20' }, { dado: 'constructor' }, { dado: 'd6', face: 9, simbolos: {} }] })
+  assert.deepEqual(r, { quem: '', roxo: false, dados: [{ dado: 'd6', simbolos: '', face: undefined }] })
+  assert.equal(limparRolagem({ dados: [{ dado: 'd20' }] }), null)
+  assert.equal(limparRolagem(null), null)
+  assert.equal(limparRolagem({ dados: Array(99).fill({ dado: 'd6', face: 1 }) }).dados.length, 30)
 })

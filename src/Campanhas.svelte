@@ -6,6 +6,7 @@
   import Npc from './Npc.svelte'
   import ChatMesa from './ChatMesa.svelte'
   import Anotacoes from './Anotacoes.svelte'
+  import { prefs, alternarVer, alternarEscondida } from './tela.svelte.js'
   import { atualizar } from './regras.js'
   import * as banco from './banco.js'
 
@@ -107,16 +108,28 @@
         <a href="#/campanhas/{aberta.id}{s ? '/' + s : ''}" class:atual={sub === s} aria-current={sub === s ? 'page' : undefined}>{rotulo}</a>
       {/each}
       <button class="chat-botao" class:atual={chatAberto} aria-pressed={chatAberto} onclick={() => (chatAberto = !chatAberto)}>Chat de rolagens</button>
+      {@render dados3d()}
       {#if souMestre}<small>Conflitos e NPCs: só você vê</small>{/if}
     </span>
   </nav>
+{/snippet}
+
+<!-- dados 3D: cada um liga ou desliga na própria tela; o Assimilador escolhe se os jogadores veem as rolagens dele -->
+{#snippet dados3d()}
+  <button class="chat-botao" class:atual={prefs.ver} aria-pressed={prefs.ver} onclick={alternarVer} title="Mostrar ou não os dados 3D na sua tela">Dados 3D: {prefs.ver ? 'ligados' : 'desligados'}</button>
+  {#if souMestre}
+    {@const escondida = prefs.escondidas.includes(aberta.id)}
+    <button class="chat-botao" class:atual={escondida} aria-pressed={escondida} onclick={() => alternarEscondida(aberta.id)} title="Rolagens do Conflito, dos NPCs e das fichas que você abrir aqui">
+      Suas rolagens: {escondida ? 'escondidas' : 'todos veem'}
+    </button>
+  {/if}
 {/snippet}
 
 {#if fichaVista}
   <!-- ficha de um jogador, só para ler -->
   <nav class="barra">
     <span><a href="#/" title="Ir para o Início">⌂ Início</a> · <a href="#/campanhas/{partes[1]}">← {aberta?.nome ?? 'Campanha'}</a>
-      {#if aberta}· <button class="chat-botao" class:atual={chatAberto} aria-pressed={chatAberto} onclick={() => (chatAberto = !chatAberto)}>Chat de rolagens</button>{/if}</span>
+      {#if aberta}· <button class="chat-botao" class:atual={chatAberto} aria-pressed={chatAberto} onclick={() => (chatAberto = !chatAberto)}>Chat de rolagens</button> {@render dados3d()}{/if}</span>
     <small>Ficha de {donoVista} · só leitura: o que mudar aqui não é salvo</small>
   </nav>
   {#if vista}
