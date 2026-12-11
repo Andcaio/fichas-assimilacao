@@ -136,10 +136,13 @@
   {#if minhaVaga}
     <label class="minha">
       Sua ficha nesta campanha
-      <select class="campo" value={minhaVaga.ficha ?? ''} onchange={(e) => trocarFicha(e.currentTarget.value)} disabled={ocupado}>
-        <option value="">— nenhuma —</option>
-        {#each minhas as f (f.id)}<option value={f.id}>{f.nome || 'Sem nome'}</option>{/each}
-      </select>
+      <span class="minha-linha">
+        <select class="campo" value={minhaVaga.ficha ?? ''} onchange={(e) => trocarFicha(e.currentTarget.value)} disabled={ocupado}>
+          <option value="">— nenhuma —</option>
+          {#each minhas as f (f.id)}<option value={f.id}>{f.nome || 'Sem nome'}</option>{/each}
+        </select>
+        {#if minhaVaga.ficha}<a class="principal abrir" href="#/{minhaVaga.ficha}">Abrir minha ficha</a>{/if}
+      </span>
     </label>
   {/if}
   {#if gente === null}
@@ -147,9 +150,10 @@
   {:else}
     <div class="personagens">
       {#each gente as p (p.jogador)}
-        {@const abrir = souMestre && p.ficha}
+        <!-- o jogador abre a própria ficha (para jogar); o Assimilador abre a de qualquer um, só para ler -->
+        {@const abrir = !p.ficha ? '' : p.jogador === eu ? `#/${p.ficha}` : souMestre ? `#/campanhas/${campanha.id}/${p.ficha}` : ''}
         <div class="vaga">
-          <svelte:element this={abrir ? 'a' : 'div'} class="personagem" href={abrir ? `#/campanhas/${campanha.id}/${p.ficha}` : undefined}>
+          <svelte:element this={abrir ? 'a' : 'div'} class="personagem" href={abrir || undefined} title={p.jogador === eu && abrir ? 'Abrir a sua ficha' : undefined}>
             <span class="retrato">{#if p.foto}<img src={p.foto} alt="" />{:else}{(p.nome || '?').trim()[0]}{/if}</span>
             <span class="texto">
               <strong>{p.ficha ? p.nome || 'Sem nome' : 'Sem Infectado'}</strong>
@@ -186,6 +190,23 @@
 {/if}
 
 <style>
+  .minha-linha {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .minha-linha select {
+    flex: 1 1 200px;
+    width: auto;
+  }
+  .abrir {
+    text-decoration: none;
+    white-space: nowrap;
+    text-transform: none; /* fica dentro do rótulo, que é em maiúsculas pequenas */
+    letter-spacing: 0;
+    font-size: 0.9rem;
+  }
   .alto {
     grid-template-columns: 260px minmax(0, 1fr);
     gap: 18px;
@@ -244,7 +265,7 @@
     display: none;
   }
   .minha {
-    max-width: 320px;
+    max-width: 480px;
   }
   .personagens {
     display: grid;

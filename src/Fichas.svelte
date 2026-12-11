@@ -216,6 +216,7 @@
       <a class="inicio" href="#/" title="Ir para o Início">⌂ Início</a>
       <a href="#/fichas">← Todas as fichas</a>
       {#if mesa}
+        <a href="#/campanhas/{mesa.id}">← {mesa.nome}</a>
         {#if mesas.length > 1}
           <select class="mesa" bind:value={mesaId} aria-label="Campanha do chat">
             {#each mesas as c (c.id)}<option value={c.id}>{c.nome}</option>{/each}
