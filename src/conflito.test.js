@@ -215,3 +215,46 @@ test('condicionante com gatilho: dá pontos para investir ou numa ativação, s�
   zerar(c)
   assert.equal(ambiente.acionada, 0)
 })
+
+import { etapasDaVez, quandoTexto, nestaVez, novaEtapa } from './conflito.js'
+
+test('efeitos pelo número de disparos: na 2ª vez, da 3ª em diante, e travas que pedem N disparos', () => {
+  const { c, perc, patr, restrita, furt } = patrulha()
+  const fuga = c.principais[0]
+  Object.assign(fuga, { sucessos: 6, porInfectado: 0 })
+  patr.objetivo = { alvo: fuga.id, modo: 'atrapalha', n: 1, quando: 'desde', vez: 2 }
+  patr.acumula = { alvo: perc.id, k: 'C', n: 2, quando: 'na', vez: 3 }
+  patr.etapas = [
+    { ...novaEtapa(), quando: 'na', vez: 2, texto: 'Reforços chegam' },
+    { ...novaEtapa(), quando: 'desde', vez: 3, texto: 'Alarme geral' }
+  ]
+  restrita.depoisVezes = 2
+  restrita.depois = patr.id
+  furt.ligada = patr.id
+  furt.vezes = 3
+  const vez = () => {
+    patr.investido = { A: 0, B: 0, C: 3 }
+    return disparar(c, patr)
+  }
+  assert.equal(vez(), 0)
+  assert.equal(custoObjetivo(fuga, 1), 6, '1ª vez não muda o objetivo')
+  assert.deepEqual(etapasDaVez(patr), [])
+  assert.ok(!liberada(c, restrita), 'precisa de 2 disparos')
+  assert.equal(vez(), 0)
+  assert.equal(custoObjetivo(fuga, 1), 7)
+  assert.deepEqual(etapasDaVez(patr).map((e) => e.texto), ['Reforços chegam'])
+  assert.ok(liberada(c, restrita) && vale(c, furt))
+  assert.equal(vez(), 2, 'acumula só na 3ª vez')
+  assert.equal(custoObjetivo(fuga, 1), 8)
+  assert.deepEqual(etapasDaVez(patr).map((e) => e.texto), ['Alarme geral'])
+  assert.ok(!vale(c, furt), 'encerrada no 3º disparo')
+  assert.equal(vez(), 0)
+  assert.deepEqual(etapasDaVez(patr).map((e) => e.texto), ['Alarme geral'])
+  assert.equal(quandoTexto({ quando: 'na', vez: 2 }), 'na 2ª vez')
+  assert.equal(quandoTexto({ quando: 'desde', vez: 3 }), 'da 3ª vez em diante')
+  assert.ok(nestaVez(undefined, 5), 'sem regra = toda vez')
+  // conflito salvo antes: ganha os campos novos sem perder o que tinha
+  const velho = completar({ ...novoConflito(), ativacoes: [{ id: 'a', nome: 'x', A: 1, B: 0, C: 0, acumula: { alvo: 'b', k: 'A', n: 1 }, objetivo: { alvo: '', modo: 'auxilia', n: 2 } }] })
+  assert.deepEqual(velho.ativacoes[0].acumula, { alvo: 'b', k: 'A', n: 1, quando: 'sempre', vez: 1 })
+  assert.equal(velho.ativacoes[0].objetivo.modo, 'auxilia')
+})

@@ -2,7 +2,7 @@
   import { rolarConflito } from './regras.js'
   import { mostrar } from './tela.svelte.js'
   import Texto from './Texto.svelte'
-  import { rolarElemento, investir, devolver, completa, falta, zerar, marcar, disparar as dispararAt, acionar, liberada, vale, acharAtivacao, acharObjetivo, custoObjetivo } from './conflito.js'
+  import { rolarElemento, investir, devolver, completa, falta, zerar, marcar, disparar as dispararAt, acionar, liberada, vale, acharAtivacao, acharObjetivo, custoObjetivo, etapasDaVez, quandoTexto } from './conflito.js'
 
   // Modo de ativação: rola os dados do Conflito e de cada Ameaça e investe os pontos nas ativações.
   // infectados = quantos estão na cena (para os Sucessos dos objetivos); onmudou = salvar
@@ -19,16 +19,22 @@
     onmudou()
   }
   function disparar(quem, at) {
+    const ob = acharObjetivo(c, at.objetivo?.alvo)
+    const antes = ob?.extra || 0
     const acumulou = dispararAt(c, at)
     if (acumulou === false) return
     const alvo = acharAtivacao(c, at.acumula?.alvo)
-    const ob = acharObjetivo(c, at.objetivo?.alvo)
+    const mudou = (ob?.extra || 0) - antes
     const extra =
       (acumulou ? ` (+${acumulou} ${NOME[at.acumula.k]} em ${alvo.nome || 'ativação sem nome'})` : '') +
-      (ob && at.objetivo.n > 0 ? ` (${ob.nome || 'objetivo'} ${at.objetivo.modo === 'auxilia' ? '−' : '+'}${at.objetivo.n} Sucessos)` : '')
-    c.registro = [`${quem}: ${at.nome || 'ativação sem nome'}${extra}`, ...(c.registro ?? [])].slice(0, 12)
+      (mudou ? ` (${ob.nome || 'objetivo'} ${mudou < 0 ? '−' : '+'}${Math.abs(mudou)} Sucessos)` : '')
+    const vez = at.disparos > 1 ? ` · ${at.disparos}ª vez` : ''
+    const etapas = etapasDaVez(at).map((e) => `  ⚡ ${quandoTexto(e)}: ${e.texto}`)
+    c.registro = [...etapas.reverse(), `${quem}: ${at.nome || 'ativação sem nome'}${vez}${extra}`, ...(c.registro ?? [])].slice(0, 16)
     onmudou()
   }
+  // "na 2ª vez" etc., só quando a regra não é "toda vez"
+  const quandoSe = (regra) => (regra?.quando && regra.quando !== 'sempre' ? ` (${quandoTexto(regra)})` : '')
   // a condição de uma condicionante aconteceu: põe os pontos e anota no registro
   function acionarCo(co) {
     const entrou = acionar(c, co)
@@ -128,17 +134,30 @@
             {#if pronta}<button class="ativar" onclick={() => disparar(quem, at)}>Ativar</button>{/if}
           </div>
           {#if at.efeito}<Texto texto={at.efeito} classe="efeito" />{/if}
+          {#if at.etapas?.some((e) => e.texto)}
+            {@const agora = etapasDaVez(at)}
+            <ul class="etapas">
+              {#each at.etapas.filter((e) => e.texto) as e}
+                {@const restam = (e.vez || 1) - (at.disparos || 0)}
+                <li class:agora={agora.includes(e)} class:passou={e.quando === 'na' && restam < 0}>
+                  <b>{quandoTexto(e)}:</b> <Texto texto={e.texto} tag="span" />
+                  {#if agora.includes(e)}<span class="ok-tag">Valendo</span>{:else if restam > 0}<small>{restam > 1 ? `faltam ${restam} ativações` : 'falta 1 ativação'}</small>{/if}
+                </li>
+              {/each}
+            </ul>
+          {/if}
           {#if acharAtivacao(c, at.depois) || acharAtivacao(c, at.acumula?.alvo) || obLigado || at.disparos}
             <p class="ligado">
               {#if acharAtivacao(c, at.depois)}
-                <button class="link" onclick={() => irPara(at.depois)}>{solta ? '🔓 Liberada por' : '🔒 Só depois de'} {nomeDe(at.depois)}</button>
+                <button class="link" onclick={() => irPara(at.depois)}>{solta ? '🔓 Liberada por' : '🔒 Só depois de'} {nomeDe(at.depois)}{#if (at.depoisVezes || 1) > 1}
+                    {' '}({Math.min(acharAtivacao(c, at.depois).disparos || 0, at.depoisVezes)}/{at.depoisVezes} vezes){/if}</button>
               {/if}
               {#if acharAtivacao(c, at.acumula?.alvo) && at.acumula.n > 0}
-                <button class="link" onclick={() => irPara(at.acumula.alvo)}>Ao ativar: +{at.acumula.n} {@render icone(at.acumula.k)} em {nomeDe(at.acumula.alvo)}</button>
+                <button class="link" onclick={() => irPara(at.acumula.alvo)}>Ao ativar{quandoSe(at.acumula)}: +{at.acumula.n} {@render icone(at.acumula.k)} em {nomeDe(at.acumula.alvo)}</button>
               {/if}
               {#if obLigado}
                 <span class="no-objetivo" class:auxilia={at.objetivo.modo === 'auxilia'}>
-                  Ao ativar: {at.objetivo.modo === 'auxilia' ? 'auxilia' : 'atrapalha'} {obLigado.nome || 'objetivo'}
+                  Ao ativar{quandoSe(at.objetivo)}: {at.objetivo.modo === 'auxilia' ? 'auxilia' : 'atrapalha'} {obLigado.nome || 'objetivo'}
                   ({at.objetivo.modo === 'auxilia' ? '−' : '+'}{at.objetivo.n} {@render icone('A')})
                 </span>
               {/if}
@@ -207,7 +226,7 @@
               {/if}
               {#if ligada}
                 <button class="link" onclick={() => irPara(co.ligada)}>
-                  {co.modo === 'desde' ? 'Começa a valer quando ativar' : 'Vale até ativar'} {nomeDe(co.ligada)}
+                  {co.modo === 'desde' ? 'Começa a valer quando ativar' : 'Vale até ativar'} {nomeDe(co.ligada)}{(co.vezes || 1) > 1 ? ` ${co.vezes} vezes (${Math.min(ligada.disparos || 0, co.vezes)}/${co.vezes})` : ''}
                 </button>
               {/if}
             </li>
@@ -223,13 +242,37 @@
 
     <section class="cartao">
       <h2>Ativações disparadas</h2>
-      {#each c.registro ?? [] as r}<p class="registro">{r}</p>{:else}<p class="fraco">Nenhuma ainda.</p>{/each}
+      {#each c.registro ?? [] as r}<p class="registro" class:etapa-reg={r.startsWith('  ⚡')}><Texto texto={r.trim()} tag="span" /></p>{:else}<p class="fraco">Nenhuma ainda.</p>{/each}
       <button class="secundario" onclick={encerrar}>Zerar o Conflito</button>
     </section>
   </aside>
 </div>
 
 <style>
+  .etapas {
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 3px;
+    font-size: 0.85rem;
+    color: #9a8f85;
+  }
+  .etapas li {
+    display: block;
+  }
+  .etapas li.agora {
+    color: #ece6df;
+  }
+  .etapas li.agora b {
+    color: #d9a066;
+  }
+  .etapas li.passou {
+    opacity: 0.5;
+  }
+  .etapas small {
+    margin-left: 4px;
+  }
   .gatilho {
     display: flex;
     flex-wrap: wrap;
@@ -579,6 +622,10 @@
   }
   .n input {
     width: 4em;
+  }
+  .registro.etapa-reg {
+    padding-left: 14px;
+    color: #d9a066;
   }
   .registro {
     margin: 0;

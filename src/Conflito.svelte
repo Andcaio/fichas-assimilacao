@@ -1,8 +1,9 @@
 <script>
+  import { tick } from 'svelte'
   import * as banco from './banco.js'
   import ConflitoJogo from './ConflitoJogo.svelte'
   import CampoTexto from './CampoTexto.svelte'
-  import { completar, todasAtivacoes, novoConflito, novoObjetivo, novaAtivacao, novaAmeaca, novaCondicionante, valorDados, valorTotal, balanceamento, NIVEIS } from './conflito.js'
+  import { completar, todasAtivacoes, novaEtapa, novoConflito, novoObjetivo, novaAtivacao, novaAmeaca, novaCondicionante, valorDados, valorTotal, balanceamento, NIVEIS } from './conflito.js'
 
   // Conflito salvo abre no modo de ativação; Editar conflito abre a partitura para mudar.
   // Só o Assimilador chega aqui (o banco também só entrega a ele). id = 'novo' ou o id salvo
@@ -37,8 +38,25 @@
   const em = (alvo) => problemas.some((p) => p.alvo === alvo)
   const erros = $derived(problemas.filter((p) => p.tipo === 'erro').length)
 
+  // editor em abas; a ajuda de balanceamento fica escondida até pedir
+  const ABAS = [['cena', 'Cena'], ['objetivos', 'Objetivos'], ['ativacoes', 'Ativações'], ['ameacas', 'Ameaças'], ['condicionantes', 'Condicionantes'], ['notas', 'Anotações']]
+  let aba = $state('cena')
+  let ajuda = $state(false)
+  let campoNome = $state()
+  const abaDo = (alvo) => (alvo === 'dados' ? 'cena' : alvo.startsWith('princip') ? 'objetivos' : alvo === 'ativacoes' ? 'ativacoes' : 'ameacas')
+  const contagem = $derived(
+    c ? { objetivos: c.principais.length + c.secundarios.length, ativacoes: c.ativacoes.length, ameacas: c.ameacas.length, condicionantes: c.condicionantes.length } : {}
+  )
+
   async function salvar(e) {
     e?.preventDefault()
+    if (!c.nome?.trim()) {
+      aba = 'cena'
+      erro = 'Dê um nome ao Conflito antes de salvar.'
+      await tick()
+      campoNome?.focus()
+      return
+    }
     salvando = true
     erro = ''
     try {
@@ -92,9 +110,11 @@
 {/snippet}
 
 {#snippet marca(alvo)}
-  {#each problemas.filter((p) => p.alvo === alvo) as p}
-    <p class="problema {p.tipo}">{p.tipo === 'erro' ? '✖' : '⚠'} {p.texto} <span class="pag">Livro, pág. {p.pag}</span></p>
-  {/each}
+  {#if ajuda}
+    {#each problemas.filter((p) => p.alvo === alvo) as p}
+      <p class="problema {p.tipo}">{p.tipo === 'erro' ? '✖' : '⚠'} {p.texto} <span class="pag">Livro, pág. {p.pag}</span></p>
+    {/each}
+  {/if}
 {/snippet}
 
 {#snippet custo(alvo)}
@@ -110,11 +130,11 @@
 
 {#snippet ativacoes(lista, titulo)}
   <div class="bloco">
-    <h3>{titulo}</h3>
+    {#if titulo}<h3>{titulo}</h3>{/if}
     {#each lista as at, i}
       <div class="linha-item">
         <div class="topo-item">
-          <input class="campo nome" placeholder="Nome (ex.: Tiro de pistola)" bind:value={at.nome} />
+          <input class="campo nome" placeholder="Nome (ex.: Tiro de pistola)" bind:value={at.nome} aria-label="Nome da ativação" />
           {@render custo(at)}
           <button type="button" class="x" aria-label="Remover ativação" onclick={() => tirar(lista, i)}>×</button>
         </div>
@@ -137,55 +157,92 @@
   </select>
 {/snippet}
 
+<!-- quando uma regra vale, pelo número de vezes que a ativação já disparou -->
+{#snippet quando(regra, comSempre = true)}
+  <select class="campo" bind:value={regra.quando} aria-label="Em qual vez vale">
+    {#if comSempre}<option value="sempre">toda vez</option>{/if}
+    <option value="na">só na</option>
+    <option value="desde">a partir da</option>
+  </select>
+  {#if regra.quando !== 'sempre'}
+    <input class="campo n" type="number" min="1" max="30" bind:value={regra.vez} aria-label="Número da vez" /><span>ª vez</span>
+  {/if}
+{/snippet}
+
 {#snippet ligacoes(at)}
-  {@const ligada = !!(at.depois || at.acumula.alvo || at.objetivo.alvo)}
-  <details class="ligacoes" open={ligada}>
-    <summary>Ligar a outra ativação ou a um objetivo{ligada ? ' · ligada' : ''}</summary>
-    <label class="liga">
-      Só pode ser ativada depois de
-      {@render escolherAtivacao(at.depois, (v) => (at.depois = v), 'qualquer hora (sem trava)', at)}
-    </label>
-    <div class="liga">
-      Ao ativar, acumula
-      <input class="campo n" type="number" min="0" max="30" bind:value={at.acumula.n} aria-label="Quantos pontos acumula" />
-      <select class="campo" bind:value={at.acumula.k} aria-label="Tipo de ponto">
-        <option value="A">Sucesso</option>
-        <option value="B">Adaptação</option>
-        <option value="C">Pressão</option>
-      </select>
-      em
-      {@render escolherAtivacao(at.acumula.alvo, (v) => (at.acumula.alvo = v), 'nenhuma', at)}
+  {@const nLig = [at.depois, at.acumula.alvo && at.acumula.n, at.objetivo.alvo && at.objetivo.n].filter(Boolean).length + at.etapas.length}
+  <details class="ligacoes" open={nLig > 0}>
+    <summary>Ligações e efeitos por vez{nLig ? ` · ${nLig}` : ''}</summary>
+    <div class="grupo-liga">
+      <h4>Trava</h4>
+      <div class="liga">
+        Só pode ser ativada depois de
+        {@render escolherAtivacao(at.depois, (v) => (at.depois = v), 'qualquer hora (sem trava)', at)}
+        {#if at.depois}
+          ter disparado
+          <input class="campo n" type="number" min="1" max="30" bind:value={at.depoisVezes} aria-label="Quantas vezes" /> vez(es)
+        {/if}
+      </div>
     </div>
-    <div class="liga">
-      Ao ativar,
-      <select class="campo" bind:value={at.objetivo.modo} aria-label="Atrapalha ou auxilia">
-        <option value="atrapalha">atrapalha: aumenta</option>
-        <option value="auxilia">auxilia: diminui</option>
-      </select>
-      em
-      <input class="campo n" type="number" min="0" max="30" bind:value={at.objetivo.n} aria-label="Quantos Sucessos muda" />
-      <img class="icone-liga" src="./simbolos/sucesso.svg" alt="Sucessos" title="Sucessos" />
-      o custo de
-      <select class="campo" bind:value={at.objetivo.alvo} aria-label="Objetivo">
-        <option value="">nenhum objetivo</option>
-        {#each [['Principal', c.principais], ['Secundário', c.secundarios]] as [tipo, lista]}
-          {#each lista as ob}<option value={ob.id}>{ob.nome || 'Objetivo sem nome'} ({tipo})</option>{/each}
-        {/each}
-        {#if at.objetivo.alvo && ![...c.principais, ...c.secundarios].some((ob) => ob.id === at.objetivo.alvo)}<option value={at.objetivo.alvo}>(objetivo apagado)</option>{/if}
-      </select>
+    <div class="grupo-liga">
+      <h4>Ao ativar</h4>
+      <div class="liga">
+        Acumula
+        <input class="campo n" type="number" min="0" max="30" bind:value={at.acumula.n} aria-label="Quantos pontos acumula" />
+        <select class="campo" bind:value={at.acumula.k} aria-label="Tipo de ponto">
+          <option value="A">Sucesso</option>
+          <option value="B">Adaptação</option>
+          <option value="C">Pressão</option>
+        </select>
+        em
+        {@render escolherAtivacao(at.acumula.alvo, (v) => (at.acumula.alvo = v), 'nenhuma', at)}
+        {#if at.acumula.alvo}{@render quando(at.acumula)}{/if}
+      </div>
+      <div class="liga">
+        <select class="campo" bind:value={at.objetivo.modo} aria-label="Atrapalha ou auxilia">
+          <option value="atrapalha">Atrapalha: aumenta</option>
+          <option value="auxilia">Auxilia: diminui</option>
+        </select>
+        em
+        <input class="campo n" type="number" min="0" max="30" bind:value={at.objetivo.n} aria-label="Quantos Sucessos muda" />
+        <img class="icone-liga" src="./simbolos/sucesso.svg" alt="Sucessos" title="Sucessos" />
+        o custo de
+        <select class="campo" bind:value={at.objetivo.alvo} aria-label="Objetivo">
+          <option value="">nenhum objetivo</option>
+          {#each [['Principal', c.principais], ['Secundário', c.secundarios]] as [tipo, lista]}
+            {#each lista as ob}<option value={ob.id}>{ob.nome || 'Objetivo sem nome'} ({tipo})</option>{/each}
+          {/each}
+          {#if at.objetivo.alvo && ![...c.principais, ...c.secundarios].some((ob) => ob.id === at.objetivo.alvo)}<option value={at.objetivo.alvo}>(objetivo apagado)</option>{/if}
+        </select>
+        {#if at.objetivo.alvo}{@render quando(at.objetivo)}{/if}
+      </div>
+    </div>
+    <div class="grupo-liga">
+      <h4>Efeitos por número de ativações</h4>
+      <p class="fraco dica">Para quando a ativação faz algo diferente ao se repetir (ex.: na 2ª vez chegam reforços).</p>
+      {#each at.etapas as etapa, j}
+        <div class="etapa">
+          <div class="liga">
+            {@render quando(etapa, false)}
+            <button type="button" class="x" aria-label="Remover efeito" onclick={() => tirar(at.etapas, j)}>×</button>
+          </div>
+          <CampoTexto rows={1} placeholder="O que acontece nessa vez" bind:value={etapa.texto} />
+        </div>
+      {/each}
+      <button type="button" class="mais" onclick={() => at.etapas.push(novaEtapa())}>+ Efeito por vez</button>
     </div>
   </details>
 {/snippet}
 
 {#snippet objetivos(lista, titulo, dica, alvo)}
-  <section class="cartao" class:atencao={alvo && problemas.some((p) => p.alvo.startsWith(alvo))}>
+  <section class="cartao" class:atencao={ajuda && alvo && problemas.some((p) => p.alvo.startsWith(alvo))}>
     <h2>{titulo}</h2>
     <p class="fraco">{dica}</p>
     {#if alvo}{@render marca(alvo)}{/if}
     {#each lista as ob, i}
       <div class="linha-item">
         <div class="topo-item">
-          <input class="campo nome" placeholder="Nome do objetivo" bind:value={ob.nome} />
+          <input class="campo nome" placeholder="Nome do objetivo" bind:value={ob.nome} aria-label="Nome do objetivo" />
           <label class="num" title="Sucessos necessários"><img src="./simbolos/sucesso.svg" alt="Sucessos" /><input class="campo" type="number" min="0" max="99" bind:value={ob.sucessos} aria-label="Sucessos necessários" /></label>
           <label class="num extra" title="Sucessos a mais por Infectado além do primeiro">+<input class="campo" type="number" min="0" max="20" bind:value={ob.porInfectado} aria-label="Sucessos a mais por Infectado além do primeiro" /><small>por Infectado extra</small></label>
           <button type="button" class="x" aria-label="Remover objetivo" onclick={() => tirar(lista, i)}>×</button>
@@ -216,144 +273,322 @@
   <ConflitoJogo bind:c infectados={nCena} onmudou={guardar} />
   {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
 {:else}
-  <form class="editor" onsubmit={salvar}>
-    <section class="cartao">
-      <div class="cabeca">
-        <label class="grande">
-          Conflito
-          <input class="campo titulo" required maxlength="80" placeholder="Ex.: Bloqueio na estrada" bind:value={c.nome} />
-        </label>
-        <span class="total" title="Conflito + Ameaças, pelo valor dos dados (pág. 206)">Valor total <b>{valorTotal(c)}</b></span>
+  <form class="editor" onsubmit={salvar} novalidate>
+    <div class="faixa-abas">
+      <div class="abas-editor" role="tablist" aria-label="Partes do Conflito">
+        {#each ABAS as [k, rotulo]}
+          {@const ps = problemas.filter((p) => abaDo(p.alvo) === k)}
+          <button type="button" role="tab" aria-selected={aba === k} class:atual={aba === k} onclick={() => (aba = k)}>
+            {rotulo}
+            {#if contagem[k] !== undefined}<span class="qtd">{contagem[k]}</span>{/if}
+            {#if ps.length}<span class="alerta" class:erro={ps.some((p) => p.tipo === 'erro')} title="{ps.length} ponto(s) fora do livro">!</span>{/if}
+          </button>
+        {/each}
       </div>
-      <label>
-        Conceito
-        <CampoTexto rows={3} placeholder="A situação, as forças presentes e a intenção de cada uma" bind:value={c.conceito} />
-      </label>
-      <div>
-        <h3>Dados do Conflito</h3>
-        {@render dados(c)}
-        {@render marca('dados')}
-      </div>
-    </section>
+      <button type="button" class="ajuda-botao" aria-pressed={ajuda} aria-expanded={ajuda} onclick={() => (ajuda = !ajuda)}>
+        ? Ajuda de balanceamento{#if problemas.length} <span class="alerta" class:erro={erros}>{problemas.length}</span>{/if}
+      </button>
+    </div>
 
-    <section class="cartao balanco" class:atencao={problemas.length}>
-      <h2>Balanceamento</h2>
-      <div class="opcoes">
-        <label>
-          Nível do grupo
-          <select class="campo" bind:value={c.nivel}>
-            {#each Object.entries(NIVEIS) as [k, nv]}<option value={k}>{nv.nome} ({nv.grupo})</option>{/each}
-          </select>
-        </label>
-        <label>
-          Cena
-          <select class="campo" bind:value={c.cena}>
-            <option value="simples">Simples</option>
-            <option value="climax">Clímax</option>
-          </select>
-        </label>
-        <label>
-          Infectados na cena
-          <input class="campo" type="number" min="0" max="12" bind:value={c.infectados} placeholder={String(nCampanha)} title="Vazio = os {nCampanha} jogador(es) da campanha" />
-        </label>
-      </div>
-      {#if problemas.length}
-        <p class="resumo">
-          {erros ? `${erros} regra(s) do livro não cumprida(s)` : ''}{erros && problemas.length > erros ? ' e ' : ''}{problemas.length > erros ? `${problemas.length - erros} valor(es) fora do indicado` : ''}
-          para {NIVEIS[c.nivel]?.nome ?? 'Iniciantes'} com {nCena} Infectado(s). Os pontos marcados abaixo dizem o que mudar e a página do livro.
-        </p>
-        <ul class="lista-problemas">
-          {#each problemas as p}<li class={p.tipo}>{p.tipo === 'erro' ? '✖' : '⚠'} {p.texto} <span class="pag">pág. {p.pag}</span></li>{/each}
+    {#if ajuda}
+      {@const nv = NIVEIS[c.nivel] ?? NIVEIS.iniciantes}
+      {@const [bo, po] = nv[c.cena === 'climax' ? 'climax' : 'simples']}
+      <section class="cartao balanco" aria-label="Ajuda de balanceamento">
+        <div class="cabeca-ajuda">
+          <h2>Ajuda de balanceamento</h2>
+          <button type="button" class="x" aria-label="Fechar a ajuda" onclick={() => (ajuda = false)}>×</button>
+        </div>
+        {#if problemas.length}
+          <p class="resumo">
+            {erros ? `${erros} regra(s) do livro não cumprida(s)` : ''}{erros && problemas.length > erros ? ' e ' : ''}{problemas.length > erros ? `${problemas.length - erros} valor(es) fora do indicado` : ''}
+            para {NIVEIS[c.nivel]?.nome ?? 'Iniciantes'} com {nCena} Infectado(s). Clique para ir até o ponto.
+          </p>
+          <ul class="lista-problemas">
+            {#each problemas as p}
+              <li class={p.tipo}>
+                <button type="button" onclick={() => (aba = abaDo(p.alvo))}>{p.tipo === 'erro' ? '✖' : '⚠'} {p.texto}</button>
+                <span class="pag">pág. {p.pag}</span>
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="tudo-certo">✓ Dentro do balanceamento do livro para {NIVEIS[c.nivel]?.nome} com {nCena} Infectado(s) (págs. 206 a 209).</p>
+        {/if}
+        <h3>Valores indicados para {nv.nome} com {nCena} Infectado(s)</h3>
+        <ul class="indicados">
+          <li>Dados do Conflito: valor <b>{nv.conflito[0] + nv.conflito[1] * nCena}</b> <span class="pag">pág. 207</span></li>
+          <li>Dados de cada Ameaça: valor <b>{nv.ameaca[0] + nv.ameaca[1] * nCena}</b> <span class="pag">pág. 209</span></li>
+          <li>Objetivo Principal em cena {c.cena === 'climax' ? 'Clímax' : 'Simples'}: <b>{bo}</b> Sucessos + <b>{po}</b> por Infectado extra (a Fuga pode fugir disso) <span class="pag">pág. 208</span></li>
+          <li>Valor dos dados: d6 = 1, d10 = 2, d12 = 3 <span class="pag">pág. 206</span></li>
+          <li>O Conflito e cada Ameaça precisam de uma ativação paga só com Sucessos e outra só com Pressões <span class="pag">pág. 207</span></li>
+          <li>Toda ativação precisa de algum custo <span class="pag">pág. 203</span></li>
         </ul>
-      {:else}
-        <p class="tudo-certo">✓ Dentro do balanceamento do livro para {NIVEIS[c.nivel]?.nome} com {nCena} Infectado(s) (págs. 206 a 209).</p>
-      {/if}
-    </section>
+        <p class="fraco dica">Os pontos fora do livro também aparecem marcados dentro de cada aba enquanto esta ajuda estiver aberta.</p>
+      </section>
+    {/if}
 
-    {@render objetivos(c.principais, 'Objetivos Principais', 'Encerram o Conflito ao juntar os Sucessos. Cada forma de resolver é um objetivo. A Fuga pode fugir da média.', 'principa')}
-    {@render objetivos(c.secundarios, 'Objetivos Secundários', 'Dão vantagens ou recompensas, mas não encerram a cena.')}
-
-    <section class="cartao" class:atencao={em('ativacoes')}>
-      <h2>Ativações do Conflito</h2>
-      <p class="fraco">Onde o Assimilador gasta os pontos da rolagem. Tenha ao menos uma só de Pressões e uma só de Sucessos.</p>
-      {@render marca('ativacoes')}
-      {@render ativacoes(c.ativacoes, '')}
-    </section>
-
-    <section class="cartao">
-      <h2>Ameaças</h2>
-      <p class="fraco">Elementos com intenção própria: rolam os próprios dados e agem depois do Conflito.</p>
-      {#each c.ameacas as am, i}
-        <div class="ameaca" class:atencao={em(`ameaca-${i}`)}>
-          <div class="topo-item">
-            <input class="campo nome" placeholder="Nome da Ameaça" bind:value={am.nome} />
-            <label class="num" title="Sucessos para Neutralizar"><small>Neutralizar</small><img src="./simbolos/sucesso.svg" alt="Sucessos" /><input class="campo" type="number" min="0" max="99" bind:value={am.neutralizacao} aria-label="Sucessos para Neutralizar" /></label>
-            <button type="button" class="x" aria-label="Remover Ameaça" onclick={() => tirar(c.ameacas, i)}>×</button>
-          </div>
-          <CampoTexto rows={2} placeholder="Quem ou o que é, e o que quer" bind:value={am.descricao} />
-          {@render dados(am)}
-          {@render marca(`ameaca-${i}`)}
-          {@render ativacoes(am.ativacoes, 'Ativações da Ameaça')}
+    {#if aba === 'cena'}
+      <section class="cartao" class:atencao={ajuda && em('dados')}>
+        <div class="cabeca">
+          <label class="grande">
+            Conflito
+            <input class="campo titulo" maxlength="80" placeholder="Ex.: Bloqueio na estrada" bind:value={c.nome} bind:this={campoNome} />
+          </label>
+          <span class="total" title="Conflito + Ameaças, pelo valor dos dados (pág. 206)">Valor total <b>{valorTotal(c)}</b></span>
         </div>
-      {/each}
-      <button type="button" class="mais" onclick={() => c.ameacas.push(novaAmeaca())}>+ Ameaça</button>
-    </section>
-
-    <section class="cartao">
-      <h2>Condicionantes</h2>
-      <p class="fraco">Regras especiais da cena (ex.: local fechado, área contaminada).</p>
-      {#each c.condicionantes as co, i}
-        <div class="linha-item">
-          <div class="topo-item">
-            <input class="campo nome" placeholder="Nome" bind:value={co.nome} />
-            <button type="button" class="x" aria-label="Remover condicionante" onclick={() => tirar(c.condicionantes, i)}>×</button>
-          </div>
-          <CampoTexto rows={2} placeholder="O que muda nas regras" bind:value={co.efeito} />
-          <div class="liga">
-            Ligada à ativação
-            {@render escolherAtivacao(co.ligada, (v) => (co.ligada = v), 'nenhuma (vale a cena toda)')}
-            {#if co.ligada}
-              <select class="campo" bind:value={co.modo} aria-label="Como a ligação funciona">
-                <option value="ate">vale até ela ser ativada</option>
-                <option value="desde">só vale depois que ela for ativada</option>
-              </select>
-            {/if}
-          </div>
-          <div class="liga">
-            Botão no jogo: cada vez que acontecer, +
-            <input class="campo n" type="number" min="0" max="30" bind:value={co.gatilho.n} aria-label="Quantos pontos o botão dá" />
-            <select class="campo" bind:value={co.gatilho.k} aria-label="Tipo de ponto do botão">
-              <option value="A">Sucesso</option>
-              <option value="B">Adaptação</option>
-              <option value="C">Pressão</option>
+        <label>
+          Conceito
+          <CampoTexto rows={3} placeholder="A situação, as forças presentes e a intenção de cada uma" bind:value={c.conceito} />
+        </label>
+        <div>
+          <h3>Dados do Conflito</h3>
+          {@render dados(c)}
+          {@render marca('dados')}
+        </div>
+        <div class="opcoes">
+          <label>
+            Nível do grupo
+            <select class="campo" bind:value={c.nivel}>
+              {#each Object.entries(NIVEIS) as [k, nv]}<option value={k}>{nv.nome} ({nv.grupo})</option>{/each}
             </select>
-            em
-            {@render escolherAtivacao(co.gatilho.alvo, (v) => (co.gatilho.alvo = v), 'pontos para investir do Conflito')}
-          </div>
+          </label>
+          <label>
+            Cena
+            <select class="campo" bind:value={c.cena}>
+              <option value="simples">Simples</option>
+              <option value="climax">Clímax</option>
+            </select>
+          </label>
+          <label>
+            Infectados na cena
+            <input class="campo" type="number" min="0" max="12" bind:value={c.infectados} placeholder={String(nCampanha)} title="Vazio = os {nCampanha} jogador(es) da campanha" />
+          </label>
         </div>
-      {/each}
-      <button type="button" class="mais" onclick={() => c.condicionantes.push(novaCondicionante())}>+ Condicionante</button>
-    </section>
-
-    <section class="cartao">
-      <label>
-        Anotações
-        <textarea class="campo" rows="3" placeholder="Recompensas, ganchos, o que acontece depois…" bind:value={c.notas}></textarea>
-      </label>
-    </section>
+      </section>
+    {:else if aba === 'objetivos'}
+      {@render objetivos(c.principais, 'Objetivos Principais', 'Encerram o Conflito ao juntar os Sucessos. Cada forma de resolver é um objetivo. A Fuga pode fugir da média.', 'principa')}
+      {@render objetivos(c.secundarios, 'Objetivos Secundários', 'Dão vantagens ou recompensas, mas não encerram a cena.')}
+    {:else if aba === 'ativacoes'}
+      <section class="cartao" class:atencao={ajuda && em('ativacoes')}>
+        <h2>Ativações do Conflito</h2>
+        <p class="fraco">Onde o Assimilador gasta os pontos da rolagem. Abra "Ligações e efeitos por vez" para travar, acumular, mexer nos objetivos ou mudar o efeito quando ela se repete.</p>
+        {@render marca('ativacoes')}
+        {@render ativacoes(c.ativacoes, '')}
+      </section>
+    {:else if aba === 'ameacas'}
+      <section class="cartao">
+        <h2>Ameaças</h2>
+        <p class="fraco">Elementos com intenção própria: rolam os próprios dados e agem depois do Conflito.</p>
+        {#each c.ameacas as am, i}
+          <div class="ameaca" class:atencao={ajuda && em(`ameaca-${i}`)}>
+            <div class="topo-item">
+              <input class="campo nome" placeholder="Nome da Ameaça" bind:value={am.nome} aria-label="Nome da Ameaça" />
+              <label class="num" title="Sucessos para Neutralizar"><small>Neutralizar</small><img src="./simbolos/sucesso.svg" alt="Sucessos" /><input class="campo" type="number" min="0" max="99" bind:value={am.neutralizacao} aria-label="Sucessos para Neutralizar" /></label>
+              <button type="button" class="x" aria-label="Remover Ameaça" onclick={() => tirar(c.ameacas, i)}>×</button>
+            </div>
+            <CampoTexto rows={2} placeholder="Quem ou o que é, e o que quer" bind:value={am.descricao} />
+            {@render dados(am)}
+            {@render marca(`ameaca-${i}`)}
+            {@render ativacoes(am.ativacoes, 'Ativações da Ameaça')}
+          </div>
+        {:else}
+          <p class="fraco">Nenhuma Ameaça ainda.</p>
+        {/each}
+        <button type="button" class="mais" onclick={() => c.ameacas.push(novaAmeaca())}>+ Ameaça</button>
+      </section>
+    {:else if aba === 'condicionantes'}
+      <section class="cartao">
+        <h2>Condicionantes</h2>
+        <p class="fraco">Regras especiais da cena (ex.: local fechado, área contaminada).</p>
+        {#each c.condicionantes as co, i}
+          <div class="linha-item">
+            <div class="topo-item">
+              <input class="campo nome" placeholder="Nome" bind:value={co.nome} aria-label="Nome da condicionante" />
+              <button type="button" class="x" aria-label="Remover condicionante" onclick={() => tirar(c.condicionantes, i)}>×</button>
+            </div>
+            <CampoTexto rows={2} placeholder="O que muda nas regras" bind:value={co.efeito} />
+            <div class="liga">
+              Ligada à ativação
+              {@render escolherAtivacao(co.ligada, (v) => (co.ligada = v), 'nenhuma (vale a cena toda)')}
+              {#if co.ligada}
+                <select class="campo" bind:value={co.modo} aria-label="Como a ligação funciona">
+                  <option value="ate">vale até ela ser ativada</option>
+                  <option value="desde">só vale depois que ela for ativada</option>
+                </select>
+                <input class="campo n" type="number" min="1" max="30" bind:value={co.vezes} aria-label="Quantas vezes" /> vez(es)
+              {/if}
+            </div>
+            <div class="liga">
+              Botão no jogo: cada vez que acontecer, +
+              <input class="campo n" type="number" min="0" max="30" bind:value={co.gatilho.n} aria-label="Quantos pontos o botão dá" />
+              <select class="campo" bind:value={co.gatilho.k} aria-label="Tipo de ponto do botão">
+                <option value="A">Sucesso</option>
+                <option value="B">Adaptação</option>
+                <option value="C">Pressão</option>
+              </select>
+              em
+              {@render escolherAtivacao(co.gatilho.alvo, (v) => (co.gatilho.alvo = v), 'pontos para investir do Conflito')}
+            </div>
+          </div>
+        {:else}
+          <p class="fraco">Nenhuma condicionante ainda.</p>
+        {/each}
+        <button type="button" class="mais" onclick={() => c.condicionantes.push(novaCondicionante())}>+ Condicionante</button>
+      </section>
+    {:else}
+      <section class="cartao">
+        <label>
+          Anotações
+          <textarea class="campo" rows="8" placeholder="Recompensas, ganchos, o que acontece depois…" bind:value={c.notas}></textarea>
+        </label>
+      </section>
+    {/if}
 
     <div class="acoes">
       <button class="principal" disabled={salvando || (!mudou && id !== 'novo')}>{salvando ? 'Salvando…' : salvo ? 'Salvo!' : 'Salvar conflito'}</button>
       {#if id !== 'novo'}<button type="button" class="secundario" onclick={cancelarEdicao}>Cancelar</button>{/if}
       <button type="button" class="perigo" onclick={apagar}>Apagar</button>
       {#if mudou}<small class="pendente">Alterações não salvas</small>{/if}
-      {#if problemas.length}<small class="fora">{erros ? '✖' : '⚠'} {problemas.length} ponto(s) fora do livro: veja Balanceamento</small>{/if}
+      {#if problemas.length}<button type="button" class="fora" onclick={() => (ajuda = true)}>{erros ? '✖' : '⚠'} {problemas.length} ponto(s) fora do livro: ver ajuda</button>{/if}
       {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
     </div>
   </form>
 {/if}
 
 <style>
+  .faixa-abas {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    background: var(--fundo, #1b1918);
+  }
+  .abas-editor {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .abas-editor button,
+  .ajuda-botao {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border: 1px solid #3a3532;
+    border-radius: 999px;
+    background: none;
+    color: #c9bfb5;
+    font: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  .abas-editor button:hover,
+  .ajuda-botao:hover {
+    border-color: #d9a066;
+  }
+  .abas-editor button.atual {
+    background: #d9a066;
+    border-color: #d9a066;
+    color: #1b1918;
+  }
+  .ajuda-botao[aria-pressed='true'] {
+    border-color: #d9a066;
+    color: #d9a066;
+  }
+  .qtd {
+    min-width: 1.4em;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #ffffff1a;
+    font-size: 0.75rem;
+    text-align: center;
+  }
+  .alerta {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.3em;
+    height: 1.3em;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #d9a066;
+    color: #1b1918;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+  .alerta.erro {
+    background: #e05d52;
+    color: #fff;
+  }
+  .atual .alerta:not(.erro) {
+    background: #1b1918;
+    color: #d9a066;
+  }
+  .cabeca-ajuda {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .cabeca-ajuda h2 {
+    margin: 0;
+  }
+  .lista-problemas button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .lista-problemas button:hover {
+    text-decoration: underline;
+  }
+  .indicados {
+    margin: 0;
+    padding-left: 18px;
+    display: grid;
+    gap: 4px;
+    color: #c9bfb5;
+    font-size: 0.9rem;
+  }
+  .indicados b {
+    color: #d9a066;
+  }
+  .dica {
+    font-size: 0.82rem;
+  }
+  .grupo-liga {
+    margin: 8px 0;
+    padding: 8px 10px;
+    border-left: 2px solid #3a3532;
+  }
+  .grupo-liga h4 {
+    margin: 0 0 4px;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #9a8f85;
+  }
+  .etapa {
+    display: grid;
+    gap: 4px;
+    margin: 6px 0;
+  }
+  button.fora {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+  }
+  button.fora:hover {
+    text-decoration: underline;
+  }
   .ligacoes summary {
     cursor: pointer;
     color: #9a8f85;

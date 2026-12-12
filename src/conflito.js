@@ -6,14 +6,32 @@ export const novoObjetivo = () => ({ id: crypto.randomUUID(), nome: '', sucessos
 // depois = id da ativação que precisa ter disparado antes desta poder ser usada;
 // acumula = ao disparar, põe n pontos do tipo k na ativação alvo (ex.: "acumule +2 Pressões em Percebidos!");
 // objetivo = ao disparar, atrapalha (aumenta) ou auxilia (diminui) em n os Sucessos que um objetivo pede
-const semObjetivo = () => ({ alvo: '', modo: 'atrapalha', n: 0 })
-export const novaAtivacao = () => ({ id: crypto.randomUUID(), nome: '', A: 0, B: 0, C: 0, efeito: '', depois: '', acumula: { alvo: '', k: 'C', n: 0 }, objetivo: semObjetivo() })
+// quando/vez (em acumula e objetivo): 'sempre' = toda vez que disparar; 'na' = só na vez-ésima;
+// 'desde' = da vez-ésima em diante. depoisVezes = quantas vezes a ativação "depois" precisa ter disparado.
+// etapas = efeitos escritos que valem conforme o número de disparos: [{ quando: 'na' | 'desde', vez, texto }]
+const semObjetivo = () => ({ alvo: '', modo: 'atrapalha', n: 0, quando: 'sempre', vez: 1 })
+const semAcumulo = () => ({ alvo: '', k: 'C', n: 0, quando: 'sempre', vez: 1 })
+export const novaEtapa = () => ({ quando: 'na', vez: 2, texto: '' })
+export const novaAtivacao = () => ({
+  id: crypto.randomUUID(),
+  nome: '',
+  A: 0,
+  B: 0,
+  C: 0,
+  efeito: '',
+  depois: '',
+  depoisVezes: 1,
+  acumula: semAcumulo(),
+  objetivo: semObjetivo(),
+  etapas: []
+})
 export const novaAmeaca = () => ({ nome: '', descricao: '', d6: 0, d10: 0, d12: 0, neutralizacao: 0, ativacoes: [novaAtivacao()] })
 // ligada = id de uma ativação; modo 'ate' = vale até ela disparar, 'desde' = só vale depois que ela disparar;
 // gatilho = botão no jogo para quando a condição acontece (ex.: ação brusca dos Infectados): dá n pontos do
 // tipo k para investir (alvo vazio) ou direto numa ativação (alvo = id)
 const semGatilho = () => ({ n: 0, k: 'C', alvo: '' })
-export const novaCondicionante = () => ({ id: crypto.randomUUID(), nome: '', efeito: '', ligada: '', modo: 'ate', gatilho: semGatilho() })
+// vezes = quantos disparos da ativação ligada mudam a condicionante (1 = o primeiro)
+export const novaCondicionante = () => ({ id: crypto.randomUUID(), nome: '', efeito: '', ligada: '', modo: 'ate', vezes: 1, gatilho: semGatilho() })
 
 export const novoConflito = () => ({
   nome: '',
@@ -94,14 +112,17 @@ export function completar(c) {
     for (const at of el.ativacoes) {
       at.id ||= crypto.randomUUID()
       at.depois ??= ''
-      at.acumula ??= { alvo: '', k: 'C', n: 0 }
-      at.objetivo ??= semObjetivo()
+      at.depoisVezes ??= 1
+      at.acumula = { ...semAcumulo(), ...at.acumula }
+      at.objetivo = { ...semObjetivo(), ...at.objetivo }
+      at.etapas ??= []
     }
   for (const ob of [...c.principais, ...c.secundarios]) ob.id ||= crypto.randomUUID()
   for (const co of c.condicionantes) {
     co.id ||= crypto.randomUUID()
     co.ligada ??= ''
     co.modo ??= 'ate'
+    co.vezes ??= 1
     co.gatilho ??= semGatilho()
   }
   return c
@@ -109,10 +130,22 @@ export function completar(c) {
 // todas as ativações do Conflito e das Ameaças, com o nome de quem é dona
 export const todasAtivacoes = (c) => [c, ...c.ameacas].flatMap((el) => el.ativacoes.map((at) => ({ at, quem: el === c ? c.nome || 'Conflito' : el.nome || 'Ameaça' })))
 export const acharAtivacao = (c, id) => (id ? todasAtivacoes(c).find((x) => x.at.id === id)?.at : undefined)
-const disparou = (c, id) => (acharAtivacao(c, id)?.disparos || 0) > 0
+const disparou = (c, id, vezes = 1) => (acharAtivacao(c, id)?.disparos || 0) >= Math.max(1, vezes || 1)
 // ligação para uma ativação que foi apagada não trava nada
-export const liberada = (c, at) => !acharAtivacao(c, at.depois) || disparou(c, at.depois)
-export const vale = (c, co) => !acharAtivacao(c, co.ligada) || (co.modo === 'desde' ? disparou(c, co.ligada) : !disparou(c, co.ligada))
+export const liberada = (c, at) => !acharAtivacao(c, at.depois) || disparou(c, at.depois, at.depoisVezes)
+export const vale = (c, co) => {
+  if (!acharAtivacao(c, co.ligada)) return true
+  const foi = disparou(c, co.ligada, co.vezes)
+  return co.modo === 'desde' ? foi : !foi
+}
+// vale nesta vez? (vezes = quantos disparos a ativação tem, contando o atual)
+export const nestaVez = ({ quando = 'sempre', vez = 1 } = {}, vezes) =>
+  quando === 'sempre' || (quando === 'na' ? vezes === vez : vezes >= vez)
+// efeitos escritos que valem agora, pelo número de disparos
+export const etapasDaVez = (at) => (at.etapas ?? []).filter((e) => e.texto && nestaVez(e, at.disparos || 0))
+// como dizer a regra: "toda vez", "na 2ª vez", "da 3ª vez em diante"
+export const quandoTexto = ({ quando = 'sempre', vez = 1 } = {}) =>
+  quando === 'sempre' ? 'toda vez' : quando === 'na' ? `na ${vez}ª vez` : `da ${vez}ª vez em diante`
 export const acharObjetivo = (c, id) => (id ? [...c.principais, ...c.secundarios].find((ob) => ob.id === id) : undefined)
 // Sucessos que o objetivo pede agora: o da partitura mais o que as ativações mudaram (nunca abaixo de 0)
 export const custoObjetivo = (ob, n) => Math.max(0, sucessosPara(ob, n) + (ob.extra || 0))
@@ -122,10 +155,10 @@ export function disparar(c, at) {
   if (!liberada(c, at) || !ativar(at)) return false
   at.disparos = (at.disparos || 0) + 1
   const ob = acharObjetivo(c, at.objetivo?.alvo)
-  if (ob && at.objetivo.n > 0) ob.extra = (ob.extra || 0) + (at.objetivo.modo === 'auxilia' ? -at.objetivo.n : at.objetivo.n)
+  if (ob && at.objetivo.n > 0 && nestaVez(at.objetivo, at.disparos)) ob.extra = (ob.extra || 0) + (at.objetivo.modo === 'auxilia' ? -at.objetivo.n : at.objetivo.n)
   const alvo = acharAtivacao(c, at.acumula?.alvo)
   const { k = 'C', n = 0 } = at.acumula ?? {}
-  if (!alvo || alvo === at || !(n > 0)) return 0
+  if (!alvo || alvo === at || !(n > 0) || !nestaVez(at.acumula, at.disparos)) return 0
   return somarEm(alvo, k, n)
 }
 // põe n pontos do tipo k já investidos na ativação, sem passar do custo; devolve quanto entrou
