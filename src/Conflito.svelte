@@ -199,14 +199,15 @@
         {#if at.acumula.alvo}{@render quando(at.acumula)}{/if}
       </div>
       <div class="liga">
-        <select class="campo" bind:value={at.objetivo.modo} aria-label="Atrapalha ou auxilia">
-          <option value="atrapalha">Atrapalha: aumenta</option>
-          <option value="auxilia">Auxilia: diminui</option>
+        <select class="campo" bind:value={at.objetivo.modo} aria-label="O que faz no objetivo">
+          <option value="acumula">Acumula: marca</option>
+          <option value="tira">Desfaz: tira dos marcados</option>
+          <option value="atrapalha">Atrapalha: aumenta o custo em</option>
+          <option value="auxilia">Auxilia: diminui o custo em</option>
         </select>
-        em
-        <input class="campo n" type="number" min="0" max="30" bind:value={at.objetivo.n} aria-label="Quantos Sucessos muda" />
+        <input class="campo n" type="number" min="0" max="30" bind:value={at.objetivo.n} aria-label="Quantos Sucessos" />
         <img class="icone-liga" src="./simbolos/sucesso.svg" alt="Sucessos" title="Sucessos" />
-        o custo de
+        {at.objetivo.modo === 'acumula' ? 'em' : at.objetivo.modo === 'tira' ? 'de' : 'no objetivo'}
         <select class="campo" bind:value={at.objetivo.alvo} aria-label="Objetivo">
           <option value="">nenhum objetivo</option>
           {#each [['Principal', c.principais], ['Secundário', c.secundarios]] as [tipo, lista]}

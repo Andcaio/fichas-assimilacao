@@ -5,11 +5,12 @@ export const novoObjetivo = () => ({ id: crypto.randomUUID(), nome: '', sucessos
 // custo em símbolos: A = Sucesso, B = Adaptação, C = Pressão (as mesmas letras da rolagem)
 // depois = id da ativação que precisa ter disparado antes desta poder ser usada;
 // acumula = ao disparar, põe n pontos do tipo k na ativação alvo (ex.: "acumule +2 Pressões em Percebidos!");
-// objetivo = ao disparar, atrapalha (aumenta) ou auxilia (diminui) em n os Sucessos que um objetivo pede
+// objetivo = ao disparar, mexe no objetivo: 'atrapalha' aumenta e 'auxilia' diminui em n os Sucessos que ele pede;
+// 'acumula' marca n Sucessos nele e 'tira' desmarca n (nunca abaixo de 0)
 // quando/vez (em acumula e objetivo): 'sempre' = toda vez que disparar; 'na' = só na vez-ésima;
 // 'desde' = da vez-ésima em diante. depoisVezes = quantas vezes a ativação "depois" precisa ter disparado.
 // etapas = efeitos escritos que valem conforme o número de disparos: [{ quando: 'na' | 'desde', vez, texto }]
-const semObjetivo = () => ({ alvo: '', modo: 'atrapalha', n: 0, quando: 'sempre', vez: 1 })
+const semObjetivo = () => ({ alvo: '', modo: 'acumula', n: 0, quando: 'sempre', vez: 1 })
 const semAcumulo = () => ({ alvo: '', k: 'C', n: 0, quando: 'sempre', vez: 1 })
 export const novaEtapa = () => ({ quando: 'na', vez: 2, texto: '' })
 export const novaAtivacao = () => ({
@@ -155,7 +156,11 @@ export function disparar(c, at) {
   if (!liberada(c, at) || !ativar(at)) return false
   at.disparos = (at.disparos || 0) + 1
   const ob = acharObjetivo(c, at.objetivo?.alvo)
-  if (ob && at.objetivo.n > 0 && nestaVez(at.objetivo, at.disparos)) ob.extra = (ob.extra || 0) + (at.objetivo.modo === 'auxilia' ? -at.objetivo.n : at.objetivo.n)
+  if (ob && at.objetivo.n > 0 && nestaVez(at.objetivo, at.disparos)) {
+    const { modo, n } = at.objetivo
+    if (modo === 'acumula' || modo === 'tira') marcar(ob, 'progresso', modo === 'tira' ? -n : n)
+    else ob.extra = (ob.extra || 0) + (modo === 'auxilia' ? -n : n)
+  }
   const alvo = acharAtivacao(c, at.acumula?.alvo)
   const { k = 'C', n = 0 } = at.acumula ?? {}
   if (!alvo || alvo === at || !(n > 0) || !nestaVez(at.acumula, at.disparos)) return 0

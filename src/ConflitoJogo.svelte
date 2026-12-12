@@ -20,14 +20,17 @@
   }
   function disparar(quem, at) {
     const ob = acharObjetivo(c, at.objetivo?.alvo)
-    const antes = ob?.extra || 0
+    const [custoAntes, marcadosAntes] = [ob?.extra || 0, ob?.progresso || 0]
     const acumulou = dispararAt(c, at)
     if (acumulou === false) return
     const alvo = acharAtivacao(c, at.acumula?.alvo)
-    const mudou = (ob?.extra || 0) - antes
+    const custo = (ob?.extra || 0) - custoAntes
+    const marcados = (ob?.progresso || 0) - marcadosAntes
+    const nomeOb = ob?.nome || 'objetivo'
     const extra =
       (acumulou ? ` (+${acumulou} ${NOME[at.acumula.k]} em ${alvo.nome || 'ativação sem nome'})` : '') +
-      (mudou ? ` (${ob.nome || 'objetivo'} ${mudou < 0 ? '−' : '+'}${Math.abs(mudou)} Sucessos)` : '')
+      (custo ? ` (custo de ${nomeOb} ${custo < 0 ? '−' : '+'}${Math.abs(custo)} Sucessos)` : '') +
+      (marcados ? ` (${marcados > 0 ? '+' : '−'}${Math.abs(marcados)} Sucessos marcados em ${nomeOb})` : '')
     const vez = at.disparos > 1 ? ` · ${at.disparos}ª vez` : ''
     const etapas = etapasDaVez(at).map((e) => `  ⚡ ${quandoTexto(e)}: ${e.texto}`)
     c.registro = [...etapas.reverse(), `${quem}: ${at.nome || 'ativação sem nome'}${vez}${extra}`, ...(c.registro ?? [])].slice(0, 16)
@@ -156,9 +159,12 @@
                 <button class="link" onclick={() => irPara(at.acumula.alvo)}>Ao ativar{quandoSe(at.acumula)}: +{at.acumula.n} {@render icone(at.acumula.k)} em {nomeDe(at.acumula.alvo)}</button>
               {/if}
               {#if obLigado}
-                <span class="no-objetivo" class:auxilia={at.objetivo.modo === 'auxilia'}>
-                  Ao ativar{quandoSe(at.objetivo)}: {at.objetivo.modo === 'auxilia' ? 'auxilia' : 'atrapalha'} {obLigado.nome || 'objetivo'}
-                  ({at.objetivo.modo === 'auxilia' ? '−' : '+'}{at.objetivo.n} {@render icone('A')})
+                {@const m = at.objetivo.modo}
+                <span class="no-objetivo" class:auxilia={m === 'auxilia' || m === 'acumula'}>
+                  Ao ativar{quandoSe(at.objetivo)}:
+                  {#if m === 'acumula'}marca +{at.objetivo.n} {@render icone('A')} em {obLigado.nome || 'objetivo'}
+                  {:else if m === 'tira'}tira {at.objetivo.n} {@render icone('A')} de {obLigado.nome || 'objetivo'}
+                  {:else}{m === 'auxilia' ? 'auxilia' : 'atrapalha'} {obLigado.nome || 'objetivo'} ({m === 'auxilia' ? '−' : '+'}{at.objetivo.n} {@render icone('A')} no custo){/if}
                 </span>
               {/if}
               {#if at.disparos}<small>Ativada {at.disparos}×</small>{/if}

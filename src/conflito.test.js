@@ -258,3 +258,19 @@ test('efeitos pelo número de disparos: na 2ª vez, da 3ª em diante, e travas q
   assert.deepEqual(velho.ativacoes[0].acumula, { alvo: 'b', k: 'A', n: 1, quando: 'sempre', vez: 1 })
   assert.equal(velho.ativacoes[0].objetivo.modo, 'auxilia')
 })
+
+test('ativação acumula Sucessos no objetivo (ou tira), sem mudar o custo', () => {
+  const { c, perc } = patrulha()
+  const fuga = c.principais[0]
+  Object.assign(fuga, { sucessos: 6, porInfectado: 0 })
+  perc.objetivo = { alvo: fuga.id, modo: 'acumula', n: 3, quando: 'sempre', vez: 1 }
+  perc.investido = { A: 0, B: 0, C: 7 }
+  disparar(c, perc)
+  assert.equal(fuga.progresso, 3)
+  assert.equal(custoObjetivo(fuga, 1), 6, 'o custo continua o mesmo')
+  perc.objetivo.modo = 'tira'
+  perc.objetivo.n = 5
+  perc.investido = { A: 0, B: 0, C: 7 }
+  disparar(c, perc)
+  assert.equal(fuga.progresso, 0, 'nunca abaixo de 0')
+})
