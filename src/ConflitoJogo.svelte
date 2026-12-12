@@ -197,6 +197,12 @@
   </section>
 {/snippet}
 
+<!-- anotações no topo: dá para escrever sem descer a página -->
+<details class="cartao notas" bind:open={notasAbertas} ontoggle={(e) => localStorage.setItem(CHAVE_NOTAS, e.currentTarget.open ? 'abertas' : 'fechadas')}>
+  <summary><h2>Anotações do conflito</h2></summary>
+  <textarea class="campo" rows="4" maxlength="20000" bind:value={c.notas} oninput={onmudou} placeholder="O que aconteceu, ideias, recompensas…" aria-label="Anotações do conflito"></textarea>
+</details>
+
 <div class="jogo">
   <div class="coluna">
     {#if c.conceito}<Texto texto={c.conceito} classe="conceito" />{/if}
@@ -260,10 +266,6 @@
       </section>
     {/if}
 
-    <details class="cartao notas" bind:open={notasAbertas} ontoggle={(e) => localStorage.setItem(CHAVE_NOTAS, e.currentTarget.open ? 'abertas' : 'fechadas')}>
-      <summary><h2>Anotações do conflito</h2></summary>
-      <textarea class="campo" rows="6" maxlength="20000" bind:value={c.notas} oninput={onmudou} placeholder="O que aconteceu, ideias, recompensas…" aria-label="Anotações do conflito"></textarea>
-    </details>
 
     <section class="cartao">
       <h2>Ativações disparadas</h2>
@@ -379,6 +381,9 @@
   }
   li.encerrada :global(small) {
     opacity: 0.6;
+  }
+  .notas {
+    margin: 0 0 14px;
   }
   .notas summary {
     cursor: pointer;
