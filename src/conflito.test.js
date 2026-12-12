@@ -171,3 +171,26 @@ test('ligações: ativação apagada não trava; conflito antigo ganha id e camp
   assert.equal(velho.ativacoes[0].depois, '')
   assert.equal(velho.condicionantes[0].modo, 'ate')
 })
+
+import { custoObjetivo } from './conflito.js'
+
+test('ativação atrapalha ou auxilia um objetivo: muda os Sucessos pedidos, e zerar desfaz', () => {
+  const { c, perc } = patrulha()
+  const fuga = c.principais[0]
+  Object.assign(fuga, { sucessos: 6, porInfectado: 1 })
+  perc.objetivo = { alvo: fuga.id, modo: 'atrapalha', n: 2 }
+  const ajuda = { ...novaAtivacao(), nome: 'Distração', A: 1, objetivo: { alvo: fuga.id, modo: 'auxilia', n: 5 } }
+  c.ativacoes.push(ajuda)
+  assert.equal(custoObjetivo(fuga, 2), 7)
+  perc.investido = { A: 0, B: 0, C: 7 }
+  disparar(c, perc)
+  assert.equal(custoObjetivo(fuga, 2), 9)
+  for (let i = 0; i < 2; i++) {
+    ajuda.investido = { A: 1, B: 0, C: 0 }
+    disparar(c, ajuda)
+  }
+  assert.equal(custoObjetivo(fuga, 2), 0, 'nunca abaixo de 0')
+  zerar(c)
+  assert.equal(custoObjetivo(fuga, 2), 7)
+  assert.ok(completar({ ...novoConflito(), principais: [{ nome: 'Fuga', sucessos: 0, porInfectado: 0, efeito: '' }] }).principais[0].id, 'objetivo antigo ganha id')
+})

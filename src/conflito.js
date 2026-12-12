@@ -1,11 +1,13 @@
 // Partitura do Conflito (Capítulo 6 do livro): objetivos dos Infectados, ativações do Conflito,
 // Ameaças com dados e ativações próprios, e condicionantes da cena.
 
-export const novoObjetivo = () => ({ nome: '', sucessos: 0, porInfectado: 0, efeito: '' })
+export const novoObjetivo = () => ({ id: crypto.randomUUID(), nome: '', sucessos: 0, porInfectado: 0, efeito: '' })
 // custo em símbolos: A = Sucesso, B = Adaptação, C = Pressão (as mesmas letras da rolagem)
 // depois = id da ativação que precisa ter disparado antes desta poder ser usada;
-// acumula = ao disparar, põe n pontos do tipo k na ativação alvo (ex.: "acumule +2 Pressões em Percebidos!")
-export const novaAtivacao = () => ({ id: crypto.randomUUID(), nome: '', A: 0, B: 0, C: 0, efeito: '', depois: '', acumula: { alvo: '', k: 'C', n: 0 } })
+// acumula = ao disparar, põe n pontos do tipo k na ativação alvo (ex.: "acumule +2 Pressões em Percebidos!");
+// objetivo = ao disparar, atrapalha (aumenta) ou auxilia (diminui) em n os Sucessos que um objetivo pede
+const semObjetivo = () => ({ alvo: '', modo: 'atrapalha', n: 0 })
+export const novaAtivacao = () => ({ id: crypto.randomUUID(), nome: '', A: 0, B: 0, C: 0, efeito: '', depois: '', acumula: { alvo: '', k: 'C', n: 0 }, objetivo: semObjetivo() })
 export const novaAmeaca = () => ({ nome: '', descricao: '', d6: 0, d10: 0, d12: 0, neutralizacao: 0, ativacoes: [novaAtivacao()] })
 // ligada = id de uma ativação; modo 'ate' = vale até ela disparar, 'desde' = só vale depois que ela disparar
 export const novaCondicionante = () => ({ id: crypto.randomUUID(), nome: '', efeito: '', ligada: '', modo: 'ate' })
@@ -90,7 +92,9 @@ export function completar(c) {
       at.id ||= crypto.randomUUID()
       at.depois ??= ''
       at.acumula ??= { alvo: '', k: 'C', n: 0 }
+      at.objetivo ??= semObjetivo()
     }
+  for (const ob of [...c.principais, ...c.secundarios]) ob.id ||= crypto.randomUUID()
   for (const co of c.condicionantes) {
     co.id ||= crypto.randomUUID()
     co.ligada ??= ''
@@ -105,11 +109,16 @@ const disparou = (c, id) => (acharAtivacao(c, id)?.disparos || 0) > 0
 // ligação para uma ativação que foi apagada não trava nada
 export const liberada = (c, at) => !acharAtivacao(c, at.depois) || disparou(c, at.depois)
 export const vale = (c, co) => !acharAtivacao(c, co.ligada) || (co.modo === 'desde' ? disparou(c, co.ligada) : !disparou(c, co.ligada))
-// dispara a ativação: precisa estar liberada e completa; conta o disparo e acumula na ativação alvo
-// (sem passar do custo dela). Devolve quanto acumulou, ou false se não disparou.
+export const acharObjetivo = (c, id) => (id ? [...c.principais, ...c.secundarios].find((ob) => ob.id === id) : undefined)
+// Sucessos que o objetivo pede agora: o da partitura mais o que as ativações mudaram (nunca abaixo de 0)
+export const custoObjetivo = (ob, n) => Math.max(0, sucessosPara(ob, n) + (ob.extra || 0))
+// dispara a ativação: precisa estar liberada e completa; conta o disparo, muda o custo do objetivo ligado
+// e acumula na ativação alvo (sem passar do custo dela). Devolve quanto acumulou, ou false se não disparou.
 export function disparar(c, at) {
   if (!liberada(c, at) || !ativar(at)) return false
   at.disparos = (at.disparos || 0) + 1
+  const ob = acharObjetivo(c, at.objetivo?.alvo)
+  if (ob && at.objetivo.n > 0) ob.extra = (ob.extra || 0) + (at.objetivo.modo === 'auxilia' ? -at.objetivo.n : at.objetivo.n)
   const alvo = acharAtivacao(c, at.acumula?.alvo)
   const { k = 'C', n = 0 } = at.acumula ?? {}
   if (!alvo || alvo === at || !(n > 0)) return 0
@@ -120,7 +129,10 @@ export function disparar(c, at) {
 
 // fim do Conflito: zera rolagens, pontos, investimentos e os Sucessos marcados
 export function zerar(c) {
-  for (const ob of [...c.principais, ...c.secundarios]) ob.progresso = 0
+  for (const ob of [...c.principais, ...c.secundarios]) {
+    ob.progresso = 0
+    ob.extra = 0
+  }
   for (const am of c.ameacas) am.neutralizado = 0
   for (const el of [c, ...c.ameacas]) {
     el.rolagem = []

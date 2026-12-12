@@ -2,7 +2,7 @@
   import { rolarConflito } from './regras.js'
   import { mostrar } from './tela.svelte.js'
   import Texto from './Texto.svelte'
-  import { rolarElemento, investir, devolver, completa, falta, zerar, sucessosPara, marcar, disparar as dispararAt, liberada, vale, acharAtivacao } from './conflito.js'
+  import { rolarElemento, investir, devolver, completa, falta, zerar, marcar, disparar as dispararAt, liberada, vale, acharAtivacao, acharObjetivo, custoObjetivo } from './conflito.js'
 
   // Modo de ativação: rola os dados do Conflito e de cada Ameaça e investe os pontos nas ativações.
   // infectados = quantos estão na cena (para os Sucessos dos objetivos); onmudou = salvar
@@ -22,7 +22,10 @@
     const acumulou = dispararAt(c, at)
     if (acumulou === false) return
     const alvo = acharAtivacao(c, at.acumula?.alvo)
-    const extra = acumulou ? ` (+${acumulou} ${NOME[at.acumula.k]} em ${alvo.nome || 'ativação sem nome'})` : ''
+    const ob = acharObjetivo(c, at.objetivo?.alvo)
+    const extra =
+      (acumulou ? ` (+${acumulou} ${NOME[at.acumula.k]} em ${alvo.nome || 'ativação sem nome'})` : '') +
+      (ob && at.objetivo.n > 0 ? ` (${ob.nome || 'objetivo'} ${at.objetivo.modo === 'auxilia' ? '−' : '+'}${at.objetivo.n} Sucessos)` : '')
     c.registro = [`${quem}: ${at.nome || 'ativação sem nome'}${extra}`, ...(c.registro ?? [])].slice(0, 12)
     onmudou()
   }
@@ -98,6 +101,7 @@
       {#each el.ativacoes as at}
         {@const solta = liberada(c, at)}
         {@const pronta = solta && completa(at)}
+        {@const obLigado = at.objetivo?.n > 0 ? acharObjetivo(c, at.objetivo.alvo) : null}
         <div class="ativacao" class:pronta class:travada={!solta} id="at-{at.id}">
           <div class="linha-at">
             <strong>{at.nome || 'Ativação sem nome'}</strong>
@@ -116,13 +120,19 @@
             {#if pronta}<button class="ativar" onclick={() => disparar(quem, at)}>Ativar</button>{/if}
           </div>
           {#if at.efeito}<Texto texto={at.efeito} classe="efeito" />{/if}
-          {#if acharAtivacao(c, at.depois) || acharAtivacao(c, at.acumula?.alvo) || at.disparos}
+          {#if acharAtivacao(c, at.depois) || acharAtivacao(c, at.acumula?.alvo) || obLigado || at.disparos}
             <p class="ligado">
               {#if acharAtivacao(c, at.depois)}
                 <button class="link" onclick={() => irPara(at.depois)}>{solta ? '🔓 Liberada por' : '🔒 Só depois de'} {nomeDe(at.depois)}</button>
               {/if}
               {#if acharAtivacao(c, at.acumula?.alvo) && at.acumula.n > 0}
                 <button class="link" onclick={() => irPara(at.acumula.alvo)}>Ao ativar: +{at.acumula.n} {@render icone(at.acumula.k)} em {nomeDe(at.acumula.alvo)}</button>
+              {/if}
+              {#if obLigado}
+                <span class="no-objetivo" class:auxilia={at.objetivo.modo === 'auxilia'}>
+                  Ao ativar: {at.objetivo.modo === 'auxilia' ? 'auxilia' : 'atrapalha'} {obLigado.nome || 'objetivo'}
+                  ({at.objetivo.modo === 'auxilia' ? '−' : '+'}{at.objetivo.n} {@render icone('A')})
+                </span>
               {/if}
               {#if at.disparos}<small>Ativada {at.disparos}×</small>{/if}
             </p>
@@ -154,10 +164,11 @@
           <h3>{rotulo}</h3>
           <ul>
             {#each lista as ob}
-              {@const total = sucessosPara(ob, n || 1)}
+              {@const total = custoObjetivo(ob, n || 1)}
               <li class:concluido={(ob.progresso || 0) >= total && total > 0}>
                 <span>{ob.nome || 'Sem nome'}{#if (ob.progresso || 0) >= total && total > 0} <span class="ok-tag">Concluído</span>{/if}</span>
                 {@render contador(ob, 'progresso', total, ob.nome || 'objetivo')}
+                {#if ob.extra}<small class="mudou" class:auxilia={ob.extra < 0}>{ob.extra > 0 ? '+' : '−'}{Math.abs(ob.extra)} pelas ativações</small>{/if}
                 {#if ob.efeito}<Texto texto={ob.efeito} tag="small" />{/if}
               </li>
             {/each}
@@ -203,6 +214,16 @@
 </div>
 
 <style>
+  .no-objetivo {
+    color: #e0806f;
+  }
+  .no-objetivo.auxilia,
+  .mudou.auxilia {
+    color: #8fc28a;
+  }
+  li .mudou {
+    color: #e0806f;
+  }
   .ativacao.travada {
     opacity: 0.6;
   }

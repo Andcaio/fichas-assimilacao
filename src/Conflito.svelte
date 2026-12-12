@@ -138,8 +138,9 @@
 {/snippet}
 
 {#snippet ligacoes(at)}
-  <details class="ligacoes" open={!!(at.depois || at.acumula.alvo)}>
-    <summary>Ligar a outra ativação{at.depois || at.acumula.alvo ? ' · ligada' : ''}</summary>
+  {@const ligada = !!(at.depois || at.acumula.alvo || at.objetivo.alvo)}
+  <details class="ligacoes" open={ligada}>
+    <summary>Ligar a outra ativação ou a um objetivo{ligada ? ' · ligada' : ''}</summary>
     <label class="liga">
       Só pode ser ativada depois de
       {@render escolherAtivacao(at.depois, (v) => (at.depois = v), 'qualquer hora (sem trava)', at)}
@@ -154,6 +155,24 @@
       </select>
       em
       {@render escolherAtivacao(at.acumula.alvo, (v) => (at.acumula.alvo = v), 'nenhuma', at)}
+    </div>
+    <div class="liga">
+      Ao ativar,
+      <select class="campo" bind:value={at.objetivo.modo} aria-label="Atrapalha ou auxilia">
+        <option value="atrapalha">atrapalha: aumenta</option>
+        <option value="auxilia">auxilia: diminui</option>
+      </select>
+      em
+      <input class="campo n" type="number" min="0" max="30" bind:value={at.objetivo.n} aria-label="Quantos Sucessos muda" />
+      <img class="icone-liga" src="./simbolos/sucesso.svg" alt="Sucessos" title="Sucessos" />
+      o custo de
+      <select class="campo" bind:value={at.objetivo.alvo} aria-label="Objetivo">
+        <option value="">nenhum objetivo</option>
+        {#each [['Principal', c.principais], ['Secundário', c.secundarios]] as [tipo, lista]}
+          {#each lista as ob}<option value={ob.id}>{ob.nome || 'Objetivo sem nome'} ({tipo})</option>{/each}
+        {/each}
+        {#if at.objetivo.alvo && ![...c.principais, ...c.secundarios].some((ob) => ob.id === at.objetivo.alvo)}<option value={at.objetivo.alvo}>(objetivo apagado)</option>{/if}
+      </select>
     </div>
   </details>
 {/snippet}
@@ -349,6 +368,10 @@
   }
   .liga .n {
     width: 4.5em;
+  }
+  .icone-liga {
+    width: 18px;
+    height: 18px;
   }
   .voltar {
     color: #ece6df;
