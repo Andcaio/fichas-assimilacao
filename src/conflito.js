@@ -12,7 +12,9 @@ export const novoObjetivo = () => ({ id: crypto.randomUUID(), nome: '', sucessos
 // etapas = efeitos escritos que valem conforme o número de disparos: [{ quando: 'na' | 'desde', vez, texto }]
 const semObjetivo = () => ({ alvo: '', modo: 'acumula', n: 0, quando: 'sempre', vez: 1 })
 const semAcumulo = () => ({ alvo: '', k: 'C', n: 0, quando: 'sempre', vez: 1 })
-export const novaEtapa = () => ({ quando: 'na', vez: 2, texto: '' })
+// etapa = efeito para uma vez (ou a partir de uma vez) da ativação: texto, e se quiser as próprias regras
+// de objetivo e de acúmulo; troca = substitui o efeito normal (texto e regras) nessas vezes
+export const novaEtapa = () => ({ quando: 'na', vez: 2, texto: '', troca: false, objetivo: semObjetivo(), acumula: semAcumulo() })
 export const novaAtivacao = () => ({
   id: crypto.randomUUID(),
   nome: '',
@@ -116,7 +118,7 @@ export function completar(c) {
       at.depoisVezes ??= 1
       at.acumula = { ...semAcumulo(), ...at.acumula }
       at.objetivo = { ...semObjetivo(), ...at.objetivo }
-      at.etapas ??= []
+      at.etapas = (at.etapas ?? []).map((e) => ({ ...novaEtapa(), ...e, objetivo: { ...semObjetivo(), ...e.objetivo }, acumula: { ...semAcumulo(), ...e.acumula } }))
     }
   for (const ob of [...c.principais, ...c.secundarios]) ob.id ||= crypto.randomUUID()
   for (const co of c.condicionantes) {
@@ -141,9 +143,13 @@ export const vale = (c, co) => {
 }
 // vale nesta vez? (vezes = quantos disparos a ativação tem, contando o atual)
 export const nestaVez = ({ quando = 'sempre', vez = 1 } = {}, vezes) =>
-  quando === 'sempre' || (quando === 'na' ? vezes === vez : vezes >= vez)
-// efeitos escritos que valem agora, pelo número de disparos
-export const etapasDaVez = (at) => (at.etapas ?? []).filter((e) => e.texto && nestaVez(e, at.disparos || 0))
+  quando === 'sempre' || (quando === 'na' ? vezes === (vez || 1) : vezes >= (vez || 1))
+const temRegra = (r) => !!(r?.alvo && r.n > 0)
+// efeitos que valem na vez indicada (padrão: a do último disparo; a tela usa a próxima, disparos + 1)
+export const etapasDaVez = (at, vez = at.disparos || 0) =>
+  (at.etapas ?? []).filter((e) => (e.texto || e.troca || temRegra(e.objetivo) || temRegra(e.acumula)) && nestaVez(e, vez))
+// o efeito normal da ativação foi trocado por uma etapa nessa vez?
+export const trocado = (at, vez) => etapasDaVez(at, vez).some((e) => e.troca)
 // como dizer a regra: "toda vez", "na 2ª vez", "da 3ª vez em diante"
 export const quandoTexto = ({ quando = 'sempre', vez = 1 } = {}) =>
   quando === 'sempre' ? 'toda vez' : quando === 'na' ? `na ${vez}ª vez` : `da ${vez}ª vez em diante`
@@ -152,19 +158,31 @@ export const acharObjetivo = (c, id) => (id ? [...c.principais, ...c.secundarios
 export const custoObjetivo = (ob, n) => Math.max(0, sucessosPara(ob, n) + (ob.extra || 0))
 // dispara a ativação: precisa estar liberada e completa; conta o disparo, muda o custo do objetivo ligado
 // e acumula na ativação alvo (sem passar do custo dela). Devolve quanto acumulou, ou false se não disparou.
-export function disparar(c, at) {
+// anotar recebe cada efeito aplicado: { tipo: 'objetivo', ob, modo, n } ou { tipo: 'acumula', alvo, k, n }
+export function disparar(c, at, anotar = () => {}) {
   if (!liberada(c, at) || !ativar(at)) return false
-  at.disparos = (at.disparos || 0) + 1
-  const ob = acharObjetivo(c, at.objetivo?.alvo)
-  if (ob && at.objetivo.n > 0 && nestaVez(at.objetivo, at.disparos)) {
-    const { modo, n } = at.objetivo
-    if (modo === 'acumula' || modo === 'tira') marcar(ob, 'progresso', modo === 'tira' ? -n : n)
-    else ob.extra = (ob.extra || 0) + (modo === 'auxilia' ? -n : n)
+  const vez = (at.disparos = (at.disparos || 0) + 1)
+  const etapas = etapasDaVez(at, vez)
+  const normal = trocado(at, vez) ? [] : [at]
+  // regras desta vez: as normais (se valem e não foram trocadas) e as das etapas
+  const regrasOb = [...normal.map((x) => x.objetivo).filter((r) => nestaVez(r, vez)), ...etapas.map((e) => e.objetivo)]
+  const regrasAc = [...normal.map((x) => x.acumula).filter((r) => nestaVez(r, vez)), ...etapas.map((e) => e.acumula)]
+  for (const r of regrasOb) {
+    const ob = acharObjetivo(c, r?.alvo)
+    if (!ob || !(r.n > 0)) continue
+    if (r.modo === 'acumula' || r.modo === 'tira') marcar(ob, 'progresso', r.modo === 'tira' ? -r.n : r.n)
+    else ob.extra = (ob.extra || 0) + (r.modo === 'auxilia' ? -r.n : r.n)
+    anotar({ tipo: 'objetivo', ob, modo: r.modo, n: r.n })
   }
-  const alvo = acharAtivacao(c, at.acumula?.alvo)
-  const { k = 'C', n = 0 } = at.acumula ?? {}
-  if (!alvo || alvo === at || !(n > 0) || !nestaVez(at.acumula, at.disparos)) return 0
-  return somarEm(alvo, k, n)
+  let total = 0
+  for (const r of regrasAc) {
+    const alvo = acharAtivacao(c, r?.alvo)
+    if (!alvo || alvo === at || !(r.n > 0)) continue
+    const entrou = somarEm(alvo, r.k || 'C', r.n)
+    total += entrou
+    if (entrou) anotar({ tipo: 'acumula', alvo, k: r.k || 'C', n: entrou })
+  }
+  return total
 }
 // põe n pontos do tipo k já investidos na ativação, sem passar do custo; devolve quanto entrou
 function somarEm(at, k, n) {

@@ -2,7 +2,7 @@
   import { rolarConflito } from './regras.js'
   import { mostrar } from './tela.svelte.js'
   import Texto from './Texto.svelte'
-  import { rolarElemento, investir, devolver, completa, falta, zerar, marcar, disparar as dispararAt, acionar, liberada, vale, acharAtivacao, acharObjetivo, custoObjetivo, etapasDaVez, quandoTexto } from './conflito.js'
+  import { rolarElemento, investir, devolver, completa, falta, zerar, marcar, disparar as dispararAt, acionar, liberada, vale, acharAtivacao, acharObjetivo, custoObjetivo, etapasDaVez, quandoTexto, trocado } from './conflito.js'
 
   // Modo de ativação: rola os dados do Conflito e de cada Ameaça e investe os pontos nas ativações.
   // infectados = quantos estão na cena (para os Sucessos dos objetivos); onmudou = salvar
@@ -19,20 +19,21 @@
     onmudou()
   }
   function disparar(quem, at) {
-    const ob = acharObjetivo(c, at.objetivo?.alvo)
-    const [custoAntes, marcadosAntes] = [ob?.extra || 0, ob?.progresso || 0]
-    const acumulou = dispararAt(c, at)
-    if (acumulou === false) return
-    const alvo = acharAtivacao(c, at.acumula?.alvo)
-    const custo = (ob?.extra || 0) - custoAntes
-    const marcados = (ob?.progresso || 0) - marcadosAntes
-    const nomeOb = ob?.nome || 'objetivo'
-    const extra =
-      (acumulou ? ` (+${acumulou} ${NOME[at.acumula.k]} em ${alvo.nome || 'ativação sem nome'})` : '') +
-      (custo ? ` (custo de ${nomeOb} ${custo < 0 ? '−' : '+'}${Math.abs(custo)} Sucessos)` : '') +
-      (marcados ? ` (${marcados > 0 ? '+' : '−'}${Math.abs(marcados)} Sucessos marcados em ${nomeOb})` : '')
+    const efeitos = []
+    if (dispararAt(c, at, (e) => efeitos.push(e)) === false) return
+    const extra = efeitos
+      .map((e) =>
+        e.tipo === 'acumula'
+          ? ` (+${e.n} ${NOME[e.k]} em ${e.alvo.nome || 'ativação sem nome'})`
+          : e.modo === 'acumula' || e.modo === 'tira'
+            ? ` (${e.modo === 'tira' ? '−' : '+'}${e.n} ${e.n > 1 ? 'Sucessos marcados' : 'Sucesso marcado'} em ${e.ob.nome || 'objetivo'})`
+            : ` (custo de ${e.ob.nome || 'objetivo'} ${e.modo === 'auxilia' ? '−' : '+'}${e.n} ${e.n > 1 ? 'Sucessos' : 'Sucesso'})`
+      )
+      .join('')
     const vez = at.disparos > 1 ? ` · ${at.disparos}ª vez` : ''
-    const etapas = etapasDaVez(at).map((e) => `  ⚡ ${quandoTexto(e)}: ${e.texto}`)
+    const etapas = etapasDaVez(at)
+      .filter((e) => e.texto)
+      .map((e) => `  ⚡ ${quandoTexto(e)}: ${e.texto}`)
     c.registro = [...etapas.reverse(), `${quem}: ${at.nome || 'ativação sem nome'}${vez}${extra}`, ...(c.registro ?? [])].slice(0, 16)
     onmudou()
   }
@@ -69,6 +70,24 @@
 </script>
 
 {#snippet icone(k)}<img class="icone" src="./simbolos/{ICONE[k]}.svg" alt={NOME[k]} title={NOME[k]} />{/snippet}
+
+<!-- o que uma regra de objetivo e de acúmulo faz (efeito normal ou de uma vez) -->
+{#snippet regras(rOb, rAc, rotulo)}
+  {@const ob = rOb?.n > 0 ? acharObjetivo(c, rOb.alvo) : null}
+  {@const alvo = rAc?.n > 0 ? acharAtivacao(c, rAc.alvo) : null}
+  {#if alvo}
+    <button class="link" onclick={() => irPara(rAc.alvo)}>{rotulo}{rotulo ? quandoSe(rAc) + ': ' : '· '}+{rAc.n} {@render icone(rAc.k)} em {alvo.nome || 'ativação sem nome'}</button>
+  {/if}
+  {#if ob}
+    {@const m = rOb.modo}
+    <span class="no-objetivo" class:auxilia={m === 'auxilia' || m === 'acumula'}>
+      {rotulo}{rotulo ? quandoSe(rOb) + ': ' : '· '}
+      {#if m === 'acumula'}marca +{rOb.n} {@render icone('A')} em {ob.nome || 'objetivo'}
+      {:else if m === 'tira'}tira {rOb.n} {@render icone('A')} de {ob.nome || 'objetivo'}
+      {:else}{m === 'auxilia' ? 'auxilia' : 'atrapalha'} {ob.nome || 'objetivo'} ({m === 'auxilia' ? '−' : '+'}{rOb.n} {@render icone('A')} no custo){/if}
+    </span>
+  {/if}
+{/snippet}
 
 {#snippet contador(alvo, campo, total, nome)}
   {@const feito = (alvo[campo] || 0) >= total && total > 0}
@@ -119,6 +138,10 @@
         {@const solta = liberada(c, at)}
         {@const pronta = solta && completa(at)}
         {@const obLigado = at.objetivo?.n > 0 ? acharObjetivo(c, at.objetivo.alvo) : null}
+        {@const temAc = at.acumula?.n > 0 && !!acharAtivacao(c, at.acumula.alvo)}
+        {@const proxima = (at.disparos || 0) + 1}
+        {@const troca = trocado(at, proxima)}
+        {@const etapas = (at.etapas ?? []).filter((e) => e.texto || e.troca || (e.objetivo?.alvo && e.objetivo.n > 0) || (e.acumula?.alvo && e.acumula.n > 0))}
         <div class="ativacao" class:pronta class:travada={!solta} id="at-{at.id}">
           <div class="linha-at">
             <strong>{at.nome || 'Ativação sem nome'}</strong>
@@ -136,38 +159,34 @@
             </span>
             {#if pronta}<button class="ativar" onclick={() => disparar(quem, at)}>Ativar</button>{/if}
           </div>
-          {#if at.efeito}<Texto texto={at.efeito} classe="efeito" />{/if}
-          {#if at.etapas?.some((e) => e.texto)}
-            {@const agora = etapasDaVez(at)}
+          {#if at.efeito}<div class:trocado={troca}><Texto texto={at.efeito} classe="efeito" /></div>{/if}
+          {#if etapas.length}
+            {@const agora = etapasDaVez(at, proxima)}
+            {#if troca}<p class="aviso-troca">Nesta ativação ({proxima}ª vez) vale o efeito abaixo, no lugar do normal:</p>{/if}
             <ul class="etapas">
-              {#each at.etapas.filter((e) => e.texto) as e}
-                {@const restam = (e.vez || 1) - (at.disparos || 0)}
-                <li class:agora={agora.includes(e)} class:passou={e.quando === 'na' && restam < 0}>
-                  <b>{quandoTexto(e)}:</b> <Texto texto={e.texto} tag="span" />
-                  {#if agora.includes(e)}<span class="ok-tag">Valendo</span>{:else if restam > 0}<small>{restam > 1 ? `faltam ${restam} ativações` : 'falta 1 ativação'}</small>{/if}
+              {#each etapas as e}
+                {@const passou = e.quando === 'na' && (e.vez || 1) < proxima}
+                {@const antes = (e.vez || 1) - proxima}
+                <li class:agora={agora.includes(e)} class:passou>
+                  <b>{quandoTexto(e)}:</b>
+                  {#if e.texto}<Texto texto={e.texto} tag="span" />{/if}
+                  {@render regras(e.objetivo, e.acumula, '')}
+                  {#if e.troca}<small>(no lugar do efeito normal)</small>{/if}
+                  {#if agora.includes(e)}<span class="ok-tag">Nesta ativação</span>
+                  {:else if passou}<small>já passou</small>
+                  {:else}<small>depois de mais {antes} ativaç{antes > 1 ? 'ões' : 'ão'}</small>{/if}
                 </li>
               {/each}
             </ul>
           {/if}
-          {#if acharAtivacao(c, at.depois) || acharAtivacao(c, at.acumula?.alvo) || obLigado || at.disparos}
+          {#if acharAtivacao(c, at.depois) || (!troca && (temAc || obLigado)) || at.disparos}
             <p class="ligado">
               {#if acharAtivacao(c, at.depois)}
                 <button class="link" onclick={() => irPara(at.depois)}>{solta ? '🔓 Liberada por' : '🔒 Só depois de'} {nomeDe(at.depois)}{#if (at.depoisVezes || 1) > 1}
                     {' '}({Math.min(acharAtivacao(c, at.depois).disparos || 0, at.depoisVezes)}/{at.depoisVezes} vezes){/if}</button>
               {/if}
-              {#if acharAtivacao(c, at.acumula?.alvo) && at.acumula.n > 0}
-                <button class="link" onclick={() => irPara(at.acumula.alvo)}>Ao ativar{quandoSe(at.acumula)}: +{at.acumula.n} {@render icone(at.acumula.k)} em {nomeDe(at.acumula.alvo)}</button>
-              {/if}
-              {#if obLigado}
-                {@const m = at.objetivo.modo}
-                <span class="no-objetivo" class:auxilia={m === 'auxilia' || m === 'acumula'}>
-                  Ao ativar{quandoSe(at.objetivo)}:
-                  {#if m === 'acumula'}marca +{at.objetivo.n} {@render icone('A')} em {obLigado.nome || 'objetivo'}
-                  {:else if m === 'tira'}tira {at.objetivo.n} {@render icone('A')} de {obLigado.nome || 'objetivo'}
-                  {:else}{m === 'auxilia' ? 'auxilia' : 'atrapalha'} {obLigado.nome || 'objetivo'} ({m === 'auxilia' ? '−' : '+'}{at.objetivo.n} {@render icone('A')} no custo){/if}
-                </span>
-              {/if}
-              {#if at.disparos}<small>Ativada {at.disparos}×</small>{/if}
+              {#if !troca}{@render regras(at.objetivo, at.acumula, 'Ao ativar')}{/if}
+              {#if at.disparos}<small>Ativada {at.disparos}× · próxima: {proxima}ª vez</small>{/if}
             </p>
           {/if}
         </div>
@@ -266,6 +285,15 @@
   }
   .etapas li {
     display: block;
+  }
+  .trocado {
+    opacity: 0.45;
+    text-decoration: line-through;
+  }
+  .aviso-troca {
+    margin: 4px 0 0;
+    color: #d9a066;
+    font-size: 0.82rem;
   }
   .etapas li.agora {
     color: #ece6df;

@@ -274,3 +274,33 @@ test('ativação acumula Sucessos no objetivo (ou tira), sem mudar o custo', () 
   disparar(c, perc)
   assert.equal(fuga.progresso, 0, 'nunca abaixo de 0')
 })
+
+import { trocado } from './conflito.js'
+
+test('efeito alternativo: da 3ª vez em diante troca o efeito normal por outro, com regra própria', () => {
+  const { c, perc } = patrulha()
+  const fuga = c.principais[0]
+  Object.assign(fuga, { sucessos: 20, porInfectado: 0 })
+  perc.C = 1
+  perc.objetivo = { alvo: fuga.id, modo: 'acumula', n: 1, quando: 'sempre', vez: 1 }
+  perc.etapas = [{ ...novaEtapa(), quando: 'desde', vez: 3, troca: true, texto: 'Pânico', objetivo: { alvo: fuga.id, modo: 'acumula', n: 3 } }]
+  const efeitos = []
+  const vez = () => {
+    perc.investido = { A: 0, B: 0, C: 1 }
+    disparar(c, perc, (e) => efeitos.push(e))
+  }
+  assert.ok(!trocado(perc, 2) && trocado(perc, 3))
+  vez()
+  vez()
+  assert.equal(fuga.progresso, 2, '1ª e 2ª vez: +1 cada')
+  assert.deepEqual(etapasDaVez(perc, 3).map((e) => e.texto), ['Pânico'], 'a tela já mostra o efeito da próxima (3ª) vez')
+  vez()
+  assert.equal(fuga.progresso, 5, '3ª vez: +3 no lugar do +1')
+  vez()
+  assert.equal(fuga.progresso, 8)
+  assert.equal(efeitos.length, 4)
+  // sem trocar: soma as duas regras
+  perc.etapas[0].troca = false
+  vez()
+  assert.equal(fuga.progresso, 12)
+})

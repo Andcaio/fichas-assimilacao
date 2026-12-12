@@ -169,6 +169,38 @@
   {/if}
 {/snippet}
 
+<!-- regras de "ao ativar": usadas no efeito normal e em cada efeito por vez -->
+{#snippet regraAcumula(r, at)}
+  Acumula
+  <input class="campo n" type="number" min="0" max="30" bind:value={r.n} aria-label="Quantos pontos acumula" />
+  <select class="campo" bind:value={r.k} aria-label="Tipo de ponto">
+    <option value="A">Sucesso</option>
+    <option value="B">Adaptação</option>
+    <option value="C">Pressão</option>
+  </select>
+  em
+  {@render escolherAtivacao(r.alvo, (v) => (r.alvo = v), 'nenhuma ativação', at)}
+{/snippet}
+
+{#snippet regraObjetivo(r)}
+  <select class="campo" bind:value={r.modo} aria-label="O que faz no objetivo">
+    <option value="acumula">Acumula: marca</option>
+    <option value="tira">Desfaz: tira dos marcados</option>
+    <option value="atrapalha">Atrapalha: aumenta o custo em</option>
+    <option value="auxilia">Auxilia: diminui o custo em</option>
+  </select>
+  <input class="campo n" type="number" min="0" max="30" bind:value={r.n} aria-label="Quantos Sucessos" />
+  <img class="icone-liga" src="./simbolos/sucesso.svg" alt="Sucessos" title="Sucessos" />
+  {r.modo === 'acumula' ? 'em' : r.modo === 'tira' ? 'de' : 'no objetivo'}
+  <select class="campo" bind:value={r.alvo} aria-label="Objetivo">
+    <option value="">nenhum objetivo</option>
+    {#each [['Principal', c.principais], ['Secundário', c.secundarios]] as [tipo, lista]}
+      {#each lista as ob}<option value={ob.id}>{ob.nome || 'Objetivo sem nome'} ({tipo})</option>{/each}
+    {/each}
+    {#if r.alvo && ![...c.principais, ...c.secundarios].some((ob) => ob.id === r.alvo)}<option value={r.alvo}>(objetivo apagado)</option>{/if}
+  </select>
+{/snippet}
+
 {#snippet ligacoes(at)}
   {@const nLig = [at.depois, at.acumula.alvo && at.acumula.n, at.objetivo.alvo && at.objetivo.n].filter(Boolean).length + at.etapas.length}
   <details class="ligacoes" open={nLig > 0}>
@@ -185,49 +217,29 @@
       </div>
     </div>
     <div class="grupo-liga">
-      <h4>Ao ativar</h4>
+      <h4>Ao ativar (efeito normal)</h4>
       <div class="liga">
-        Acumula
-        <input class="campo n" type="number" min="0" max="30" bind:value={at.acumula.n} aria-label="Quantos pontos acumula" />
-        <select class="campo" bind:value={at.acumula.k} aria-label="Tipo de ponto">
-          <option value="A">Sucesso</option>
-          <option value="B">Adaptação</option>
-          <option value="C">Pressão</option>
-        </select>
-        em
-        {@render escolherAtivacao(at.acumula.alvo, (v) => (at.acumula.alvo = v), 'nenhuma', at)}
+        {@render regraAcumula(at.acumula, at)}
         {#if at.acumula.alvo}{@render quando(at.acumula)}{/if}
       </div>
       <div class="liga">
-        <select class="campo" bind:value={at.objetivo.modo} aria-label="O que faz no objetivo">
-          <option value="acumula">Acumula: marca</option>
-          <option value="tira">Desfaz: tira dos marcados</option>
-          <option value="atrapalha">Atrapalha: aumenta o custo em</option>
-          <option value="auxilia">Auxilia: diminui o custo em</option>
-        </select>
-        <input class="campo n" type="number" min="0" max="30" bind:value={at.objetivo.n} aria-label="Quantos Sucessos" />
-        <img class="icone-liga" src="./simbolos/sucesso.svg" alt="Sucessos" title="Sucessos" />
-        {at.objetivo.modo === 'acumula' ? 'em' : at.objetivo.modo === 'tira' ? 'de' : 'no objetivo'}
-        <select class="campo" bind:value={at.objetivo.alvo} aria-label="Objetivo">
-          <option value="">nenhum objetivo</option>
-          {#each [['Principal', c.principais], ['Secundário', c.secundarios]] as [tipo, lista]}
-            {#each lista as ob}<option value={ob.id}>{ob.nome || 'Objetivo sem nome'} ({tipo})</option>{/each}
-          {/each}
-          {#if at.objetivo.alvo && ![...c.principais, ...c.secundarios].some((ob) => ob.id === at.objetivo.alvo)}<option value={at.objetivo.alvo}>(objetivo apagado)</option>{/if}
-        </select>
+        {@render regraObjetivo(at.objetivo)}
         {#if at.objetivo.alvo}{@render quando(at.objetivo)}{/if}
       </div>
     </div>
     <div class="grupo-liga">
       <h4>Efeitos por número de ativações</h4>
-      <p class="fraco dica">Para quando a ativação faz algo diferente ao se repetir (ex.: na 2ª vez chegam reforços).</p>
+      <p class="fraco dica">Para quando a ativação faz algo diferente ao se repetir. Marque "substitui o efeito normal" para que, nessas vezes, valha só este efeito (ex.: da 3ª vez em diante, +3 Sucessos em vez de +1).</p>
       {#each at.etapas as etapa, j}
         <div class="etapa">
           <div class="liga">
             {@render quando(etapa, false)}
+            <label class="troca"><input type="checkbox" bind:checked={etapa.troca} /> substitui o efeito normal</label>
             <button type="button" class="x" aria-label="Remover efeito" onclick={() => tirar(at.etapas, j)}>×</button>
           </div>
           <CampoTexto rows={1} placeholder="O que acontece nessa vez" bind:value={etapa.texto} />
+          <div class="liga">{@render regraObjetivo(etapa.objetivo)}</div>
+          <div class="liga">{@render regraAcumula(etapa.acumula, at)}</div>
         </div>
       {/each}
       <button type="button" class="mais" onclick={() => at.etapas.push(novaEtapa())}>+ Efeito por vez</button>
@@ -579,6 +591,18 @@
     display: grid;
     gap: 4px;
     margin: 6px 0;
+    padding: 6px 8px;
+    border: 1px dashed #3a3532;
+    border-radius: 6px;
+  }
+  .troca {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 0.85rem;
+    color: #c9bfb5;
   }
   button.fora {
     padding: 0;
