@@ -1,10 +1,11 @@
 Ícones dos dados
 
-Os três arquivos desta pasta são silhuetas desenhadas para o site (não são a arte do livro):
+Os arquivos desta pasta são desenhos feitos para o site (não são a arte do livro):
 
   sucesso.svg    (Sucesso)    joaninha
   adaptacao.svg  (Adaptação)  cervo (o mesmo do botão de rolar)
   pressao.svg    (Pressão)    coruja
+  d6.svg, d10.svg, d12.svg     os dados, usados nos textos do Conflito ({d6} {d10} {d12})
 
 Para trocar, substitua o arquivo mantendo o mesmo nome (formato SVG).
 Se faltar algum dos três, a rolagem mostra os símbolos de texto (✸ ⟲ ✖).

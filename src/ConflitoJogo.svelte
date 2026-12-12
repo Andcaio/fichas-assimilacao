@@ -1,7 +1,8 @@
 <script>
   import { rolarConflito } from './regras.js'
   import { mostrar } from './tela.svelte.js'
-  import { rolarElemento, investir, devolver, completa, ativar, falta, zerar, sucessosPara, marcar } from './conflito.js'
+  import Texto from './Texto.svelte'
+  import { rolarElemento, investir, devolver, completa, falta, zerar, sucessosPara, marcar, disparar as dispararAt, liberada, vale, acharAtivacao } from './conflito.js'
 
   // Modo de ativação: rola os dados do Conflito e de cada Ameaça e investe os pontos nas ativações.
   // infectados = quantos estão na cena (para os Sucessos dos objetivos); onmudou = salvar
@@ -18,10 +19,23 @@
     onmudou()
   }
   function disparar(quem, at) {
-    if (!ativar(at)) return
-    c.registro = [`${quem}: ${at.nome || 'ativação sem nome'}`, ...(c.registro ?? [])].slice(0, 12)
+    const acumulou = dispararAt(c, at)
+    if (acumulou === false) return
+    const alvo = acharAtivacao(c, at.acumula?.alvo)
+    const extra = acumulou ? ` (+${acumulou} ${NOME[at.acumula.k]} em ${alvo.nome || 'ativação sem nome'})` : ''
+    c.registro = [`${quem}: ${at.nome || 'ativação sem nome'}${extra}`, ...(c.registro ?? [])].slice(0, 12)
     onmudou()
   }
+  const nomeDe = (id) => acharAtivacao(c, id)?.nome || 'ativação sem nome'
+  // leva até a ativação ligada (e pisca, para achar na tela)
+  function irPara(id) {
+    const el = document.getElementById('at-' + id)
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    el?.animate([{ outline: '2px solid #d9a066' }, { outline: '2px solid transparent' }], { duration: 1400 })
+  }
+  // anotações abertas ou fechadas: lembra neste navegador
+  const CHAVE_NOTAS = 'fichas-assimilacao:notas-conflito'
+  let notasAbertas = $state(localStorage.getItem(CHAVE_NOTAS) !== 'fechadas')
   function encerrar() {
     if (!confirm('Zerar rolagens, pontos soltos e tudo o que foi investido nas ativações?')) return
     zerar(c)
@@ -51,7 +65,7 @@
       <div>
         <small class="tipo">{titulo}</small>
         <h2>{quem}</h2>
-        {#if el.descricao}<p class="fraco">{el.descricao}</p>{/if}
+        {#if el.descricao}<Texto texto={el.descricao} classe="fraco" />{/if}
         {#if el.neutralizacao}
           <p class="neutralizar">
             Neutralizar {@render contador(el, 'neutralizado', el.neutralizacao, `Neutralizar ${quem}`)}
@@ -82,8 +96,9 @@
 
     <div class="ativacoes">
       {#each el.ativacoes as at}
-        {@const pronta = completa(at)}
-        <div class="ativacao" class:pronta>
+        {@const solta = liberada(c, at)}
+        {@const pronta = solta && completa(at)}
+        <div class="ativacao" class:pronta class:travada={!solta} id="at-{at.id}">
           <div class="linha-at">
             <strong>{at.nome || 'Ativação sem nome'}</strong>
             <span class="custos">
@@ -91,7 +106,7 @@
                 {#if at[k]}
                   <span class="custo">
                     <button class="menos" disabled={!at.investido?.[k]} onclick={() => feito(devolver(el, at, k))} aria-label="Devolver 1 {NOME[k]} de {at.nome}">−</button>
-                    <button class="investir" disabled={!el.pontos?.[k] || !falta(at, k)} onclick={() => feito(investir(el, at, k))} aria-label="Investir 1 {NOME[k]} em {at.nome}">
+                    <button class="investir" disabled={!solta || !el.pontos?.[k] || !falta(at, k)} onclick={() => feito(investir(el, at, k))} aria-label="Investir 1 {NOME[k]} em {at.nome}">
                       {@render icone(k)} {at.investido?.[k] || 0}/{at[k]}
                     </button>
                   </span>
@@ -100,7 +115,18 @@
             </span>
             {#if pronta}<button class="ativar" onclick={() => disparar(quem, at)}>Ativar</button>{/if}
           </div>
-          {#if at.efeito}<p class="efeito">{at.efeito}</p>{/if}
+          {#if at.efeito}<Texto texto={at.efeito} classe="efeito" />{/if}
+          {#if acharAtivacao(c, at.depois) || acharAtivacao(c, at.acumula?.alvo) || at.disparos}
+            <p class="ligado">
+              {#if acharAtivacao(c, at.depois)}
+                <button class="link" onclick={() => irPara(at.depois)}>{solta ? '🔓 Liberada por' : '🔒 Só depois de'} {nomeDe(at.depois)}</button>
+              {/if}
+              {#if acharAtivacao(c, at.acumula?.alvo) && at.acumula.n > 0}
+                <button class="link" onclick={() => irPara(at.acumula.alvo)}>Ao ativar: +{at.acumula.n} {@render icone(at.acumula.k)} em {nomeDe(at.acumula.alvo)}</button>
+              {/if}
+              {#if at.disparos}<small>Ativada {at.disparos}×</small>{/if}
+            </p>
+          {/if}
         </div>
       {:else}
         <p class="fraco">Sem ativações. Use Editar conflito para criar.</p>
@@ -111,7 +137,7 @@
 
 <div class="jogo">
   <div class="coluna">
-    {#if c.conceito}<p class="conceito">{c.conceito}</p>{/if}
+    {#if c.conceito}<Texto texto={c.conceito} classe="conceito" />{/if}
     {@render elemento(c, 'Conflito', c.nome || 'Conflito sem nome')}
     {#each c.ameacas as am}
       {@render elemento(am, 'Ameaça', am.nome || 'Ameaça sem nome')}
@@ -132,7 +158,7 @@
               <li class:concluido={(ob.progresso || 0) >= total && total > 0}>
                 <span>{ob.nome || 'Sem nome'}{#if (ob.progresso || 0) >= total && total > 0} <span class="ok-tag">Concluído</span>{/if}</span>
                 {@render contador(ob, 'progresso', total, ob.nome || 'objetivo')}
-                {#if ob.efeito}<small>{ob.efeito}</small>{/if}
+                {#if ob.efeito}<Texto texto={ob.efeito} tag="small" />{/if}
               </li>
             {/each}
           </ul>
@@ -144,10 +170,29 @@
       <section class="cartao">
         <h2>Condicionantes</h2>
         <ul>
-          {#each c.condicionantes as co}<li><span>{co.nome || 'Sem nome'}</span>{#if co.efeito}<small>{co.efeito}</small>{/if}</li>{/each}
+          {#each c.condicionantes as co}
+            {@const valendo = vale(c, co)}
+            {@const ligada = acharAtivacao(c, co.ligada)}
+            <li class:encerrada={!valendo}>
+              <span>{co.nome || 'Sem nome'}
+                {#if ligada}<span class="estado" class:valendo>{valendo ? 'Valendo' : co.modo === 'desde' ? 'Ainda não vale' : 'Encerrada'}</span>{/if}
+              </span>
+              {#if co.efeito}<Texto texto={co.efeito} tag="small" />{/if}
+              {#if ligada}
+                <button class="link" onclick={() => irPara(co.ligada)}>
+                  {co.modo === 'desde' ? 'Começa a valer quando ativar' : 'Vale até ativar'} {nomeDe(co.ligada)}
+                </button>
+              {/if}
+            </li>
+          {/each}
         </ul>
       </section>
     {/if}
+
+    <details class="cartao notas" bind:open={notasAbertas} ontoggle={(e) => localStorage.setItem(CHAVE_NOTAS, e.currentTarget.open ? 'abertas' : 'fechadas')}>
+      <summary><h2>Anotações do conflito</h2></summary>
+      <textarea class="campo" rows="6" maxlength="20000" bind:value={c.notas} oninput={onmudou} placeholder="O que aconteceu, ideias, recompensas…" aria-label="Anotações do conflito"></textarea>
+    </details>
 
     <section class="cartao">
       <h2>Ativações disparadas</h2>
@@ -158,6 +203,75 @@
 </div>
 
 <style>
+  .ativacao.travada {
+    opacity: 0.6;
+  }
+  .ligado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin: 4px 0 0;
+    font-size: 0.82rem;
+  }
+  .ligado small {
+    color: #9a8f85;
+  }
+  .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #d9a066;
+    font: inherit;
+    font-size: 0.82rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .link:hover {
+    text-decoration: underline;
+  }
+  .estado {
+    margin-left: 6px;
+    padding: 0 7px;
+    border-radius: 999px;
+    border: 1px solid #3a3532;
+    color: #9a8f85;
+    font-size: 0.7rem;
+  }
+  .estado.valendo {
+    border-color: #d9a066;
+    color: #d9a066;
+  }
+  li.encerrada > span:first-child {
+    text-decoration: line-through;
+    color: #8a8079;
+  }
+  li.encerrada :global(small) {
+    opacity: 0.6;
+  }
+  .notas summary {
+    cursor: pointer;
+    list-style: none;
+  }
+  .notas summary::-webkit-details-marker {
+    display: none;
+  }
+  .notas summary h2 {
+    display: inline;
+  }
+  .notas summary h2::after {
+    content: ' ▾';
+    color: #9a8f85;
+  }
+  .notas:not([open]) summary h2::after {
+    content: ' ▸';
+  }
+  .notas textarea {
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 8px;
+    resize: vertical;
+  }
   .jogo {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 300px;
@@ -173,7 +287,7 @@
     display: grid;
     gap: 14px;
   }
-  .conceito {
+  .jogo :global(.conceito) {
     margin: 0;
     white-space: pre-line;
     color: #c9bfb5;
@@ -324,7 +438,7 @@
     padding: 5px 14px;
     font-weight: 700;
   }
-  .efeito {
+  .jogo :global(.efeito) {
     margin: 4px 0 0;
     font-size: 0.88rem;
     color: #c9bfb5;
@@ -350,7 +464,7 @@
     justify-content: space-between;
     gap: 2px 8px;
   }
-  li small {
+  li :global(small) {
     flex-basis: 100%;
     color: #9a8f85;
   }

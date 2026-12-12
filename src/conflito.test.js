@@ -112,3 +112,62 @@ test('contador de Sucessos: marca, não fica negativo e zera com o Conflito', ()
   zerar(c)
   assert.deepEqual([c.principais[0].progresso, c.secundarios[0].progresso, am.neutralizado], [0, 0, 0])
 })
+
+import { partesTexto, completar, disparar, liberada, vale, novaAtivacao, novaCondicionante } from './conflito.js'
+
+test('símbolos nos textos: {A} {C} {d10} viram figuras, o resto fica texto', () => {
+  assert.deepEqual(partesTexto('Acumule +2{C} em Percebidos!'), [{ texto: 'Acumule +2' }, { simbolo: 'C' }, { texto: ' em Percebidos!' }])
+  assert.deepEqual(partesTexto('{d10}{d10}'), [{ simbolo: 'd10' }, { simbolo: 'd10' }])
+  assert.deepEqual(partesTexto('{X} {d20} sem nada'), [{ texto: '{X} {d20} sem nada' }])
+  assert.deepEqual(partesTexto(undefined), [])
+})
+
+// o exemplo da partitura: Patrulha Desconfiada acumula em Percebidos!, que libera as restritas
+// e encerra a Furtividade Necessária
+function patrulha() {
+  const c = completar({ ...novoConflito(), ativacoes: [], condicionantes: [] })
+  const perc = { ...novaAtivacao(), nome: 'Percebidos!', C: 7 }
+  const patr = { ...novaAtivacao(), nome: 'Patrulha', C: 3, acumula: { alvo: perc.id, k: 'C', n: 2 } }
+  const restrita = { ...novaAtivacao(), nome: 'Tiroteio', A: 1, depois: perc.id }
+  const furt = { ...novaCondicionante(), nome: 'Furtividade', ligada: perc.id, modo: 'ate' }
+  const alarme = { ...novaCondicionante(), nome: 'Alarme', ligada: perc.id, modo: 'desde' }
+  c.ativacoes.push(perc, patr, restrita)
+  c.condicionantes.push(furt, alarme)
+  return { c, perc, patr, restrita, furt, alarme }
+}
+
+test('ligações: acumular, liberar ativação restrita e encerrar condicionante', () => {
+  const { c, perc, patr, restrita, furt, alarme } = patrulha()
+  assert.equal(liberada(c, restrita), false)
+  restrita.investido = { A: 1, B: 0, C: 0 }
+  assert.equal(disparar(c, restrita), false, 'restrita não dispara antes de Percebidos!')
+  assert.ok(vale(c, furt) && !vale(c, alarme))
+
+  patr.investido = { A: 0, B: 0, C: 3 }
+  assert.equal(disparar(c, patr), 2)
+  assert.deepEqual(perc.investido, { A: 0, B: 0, C: 2 })
+  patr.investido = { A: 0, B: 0, C: 3 }
+  disparar(c, patr)
+  patr.investido = { A: 0, B: 0, C: 3 }
+  disparar(c, patr)
+  patr.investido = { A: 0, B: 0, C: 3 }
+  assert.equal(disparar(c, patr), 1, 'não passa do custo de Percebidos!')
+  assert.equal(perc.investido.C, 7)
+
+  assert.notEqual(disparar(c, perc), false)
+  assert.ok(liberada(c, restrita) && !vale(c, furt) && vale(c, alarme))
+  assert.notEqual(disparar(c, restrita), false)
+
+  zerar(c)
+  assert.ok(!liberada(c, restrita) && vale(c, furt), 'zerar volta as ligações ao começo')
+})
+
+test('ligações: ativação apagada não trava; conflito antigo ganha id e campos', () => {
+  const { c, perc, restrita, furt } = patrulha()
+  c.ativacoes.splice(c.ativacoes.indexOf(perc), 1)
+  assert.ok(liberada(c, restrita) && vale(c, furt))
+  const velho = completar({ ...novoConflito(), ativacoes: [{ nome: 'x', A: 1, B: 0, C: 0, efeito: '' }], condicionantes: [{ nome: 'y', efeito: '' }] })
+  assert.ok(velho.ativacoes[0].id && velho.condicionantes[0].id)
+  assert.equal(velho.ativacoes[0].depois, '')
+  assert.equal(velho.condicionantes[0].modo, 'ate')
+})

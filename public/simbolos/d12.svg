@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- d12: pentágono com o número (desenho próprio do site) -->
+  <path d="M12 1.8 22.3 9.3 18.4 21.4H5.6L1.7 9.3Z" fill="#aab3cc" stroke="#20232c" stroke-width="1.5" stroke-linejoin="round" />
+  <text x="12" y="16" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="8" fill="#20232c">12</text>
+</svg>

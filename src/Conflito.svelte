@@ -1,7 +1,8 @@
 <script>
   import * as banco from './banco.js'
   import ConflitoJogo from './ConflitoJogo.svelte'
-  import { novoConflito, novoObjetivo, novaAtivacao, novaAmeaca, novaCondicionante, valorDados, valorTotal, balanceamento, NIVEIS } from './conflito.js'
+  import CampoTexto from './CampoTexto.svelte'
+  import { completar, todasAtivacoes, novoConflito, novoObjetivo, novaAtivacao, novaAmeaca, novaCondicionante, valorDados, valorTotal, balanceamento, NIVEIS } from './conflito.js'
 
   // Conflito salvo abre no modo de ativação; Editar conflito abre a partitura para mudar.
   // Só o Assimilador chega aqui (o banco também só entrega a ele). id = 'novo' ou o id salvo
@@ -22,7 +23,7 @@
     banco.listarMaterial('conflitos', campanha.id).then(
       (lista) => {
         const achado = lista.find((x) => x.id === id)
-        c = achado ? { ...novoConflito(), ...achado.dados } : false
+        c = achado ? completar({ ...novoConflito(), ...achado.dados }) : false
         original = JSON.stringify(c)
       },
       (e) => (erro = banco.traduzir(e))
@@ -117,11 +118,44 @@
           {@render custo(at)}
           <button type="button" class="x" aria-label="Remover ativação" onclick={() => tirar(lista, i)}>×</button>
         </div>
-        <textarea class="campo" rows="2" placeholder="Efeito ao completar o custo" bind:value={at.efeito}></textarea>
+        <CampoTexto rows={2} placeholder="Efeito ao completar o custo" bind:value={at.efeito} />
+        {@render ligacoes(at)}
       </div>
     {/each}
     <button type="button" class="mais" onclick={() => lista.push(novaAtivacao())}>+ Ativação</button>
   </div>
+{/snippet}
+
+<!-- escolha de outra ativação (do Conflito ou de uma Ameaça) para ligar -->
+{#snippet escolherAtivacao(valor, mudar, sem, exceto)}
+  <select class="campo" value={valor} onchange={(e) => mudar(e.currentTarget.value)}>
+    <option value="">{sem}</option>
+    {#each todasAtivacoes(c).filter((x) => x.at !== exceto) as { at: o, quem }}
+      <option value={o.id}>{o.nome || 'Ativação sem nome'} ({quem})</option>
+    {/each}
+    {#if valor && !todasAtivacoes(c).some((x) => x.at.id === valor)}<option value={valor}>(ativação apagada)</option>{/if}
+  </select>
+{/snippet}
+
+{#snippet ligacoes(at)}
+  <details class="ligacoes" open={!!(at.depois || at.acumula.alvo)}>
+    <summary>Ligar a outra ativação{at.depois || at.acumula.alvo ? ' · ligada' : ''}</summary>
+    <label class="liga">
+      Só pode ser ativada depois de
+      {@render escolherAtivacao(at.depois, (v) => (at.depois = v), 'qualquer hora (sem trava)', at)}
+    </label>
+    <div class="liga">
+      Ao ativar, acumula
+      <input class="campo n" type="number" min="0" max="30" bind:value={at.acumula.n} aria-label="Quantos pontos acumula" />
+      <select class="campo" bind:value={at.acumula.k} aria-label="Tipo de ponto">
+        <option value="A">Sucesso</option>
+        <option value="B">Adaptação</option>
+        <option value="C">Pressão</option>
+      </select>
+      em
+      {@render escolherAtivacao(at.acumula.alvo, (v) => (at.acumula.alvo = v), 'nenhuma', at)}
+    </div>
+  </details>
 {/snippet}
 
 {#snippet objetivos(lista, titulo, dica, alvo)}
@@ -137,7 +171,7 @@
           <label class="num extra" title="Sucessos a mais por Infectado além do primeiro">+<input class="campo" type="number" min="0" max="20" bind:value={ob.porInfectado} aria-label="Sucessos a mais por Infectado além do primeiro" /><small>por Infectado extra</small></label>
           <button type="button" class="x" aria-label="Remover objetivo" onclick={() => tirar(lista, i)}>×</button>
         </div>
-        <textarea class="campo" rows="2" placeholder="O que acontece ao concluir" bind:value={ob.efeito}></textarea>
+        <CampoTexto rows={2} placeholder="O que acontece ao concluir" bind:value={ob.efeito} />
         {#if alvo}{@render marca(`principal-${i}`)}{/if}
       </div>
     {/each}
@@ -174,7 +208,7 @@
       </div>
       <label>
         Conceito
-        <textarea class="campo" rows="3" placeholder="A situação, as forças presentes e a intenção de cada uma" bind:value={c.conceito}></textarea>
+        <CampoTexto rows={3} placeholder="A situação, as forças presentes e a intenção de cada uma" bind:value={c.conceito} />
       </label>
       <div>
         <h3>Dados do Conflito</h3>
@@ -237,7 +271,7 @@
             <label class="num" title="Sucessos para Neutralizar"><small>Neutralizar</small><img src="./simbolos/sucesso.svg" alt="Sucessos" /><input class="campo" type="number" min="0" max="99" bind:value={am.neutralizacao} aria-label="Sucessos para Neutralizar" /></label>
             <button type="button" class="x" aria-label="Remover Ameaça" onclick={() => tirar(c.ameacas, i)}>×</button>
           </div>
-          <textarea class="campo" rows="2" placeholder="Quem ou o que é, e o que quer" bind:value={am.descricao}></textarea>
+          <CampoTexto rows={2} placeholder="Quem ou o que é, e o que quer" bind:value={am.descricao} />
           {@render dados(am)}
           {@render marca(`ameaca-${i}`)}
           {@render ativacoes(am.ativacoes, 'Ativações da Ameaça')}
@@ -255,7 +289,17 @@
             <input class="campo nome" placeholder="Nome" bind:value={co.nome} />
             <button type="button" class="x" aria-label="Remover condicionante" onclick={() => tirar(c.condicionantes, i)}>×</button>
           </div>
-          <textarea class="campo" rows="2" placeholder="O que muda nas regras" bind:value={co.efeito}></textarea>
+          <CampoTexto rows={2} placeholder="O que muda nas regras" bind:value={co.efeito} />
+          <div class="liga">
+            Ligada à ativação
+            {@render escolherAtivacao(co.ligada, (v) => (co.ligada = v), 'nenhuma (vale a cena toda)')}
+            {#if co.ligada}
+              <select class="campo" bind:value={co.modo} aria-label="Como a ligação funciona">
+                <option value="ate">vale até ela ser ativada</option>
+                <option value="desde">só vale depois que ela for ativada</option>
+              </select>
+            {/if}
+          </div>
         </div>
       {/each}
       <button type="button" class="mais" onclick={() => c.condicionantes.push(novaCondicionante())}>+ Condicionante</button>
@@ -280,6 +324,32 @@
 {/if}
 
 <style>
+  .ligacoes summary {
+    cursor: pointer;
+    color: #9a8f85;
+    font-size: 0.85rem;
+  }
+  .ligacoes[open] summary {
+    margin-bottom: 6px;
+  }
+  .liga {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 0;
+    color: #c9bfb5;
+    font-size: 0.85rem;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .liga select {
+    width: auto;
+    max-width: 100%;
+  }
+  .liga .n {
+    width: 4.5em;
+  }
   .voltar {
     color: #ece6df;
     font-weight: 600;

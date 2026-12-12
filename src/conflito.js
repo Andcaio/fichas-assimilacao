@@ -3,9 +3,12 @@
 
 export const novoObjetivo = () => ({ nome: '', sucessos: 0, porInfectado: 0, efeito: '' })
 // custo em símbolos: A = Sucesso, B = Adaptação, C = Pressão (as mesmas letras da rolagem)
-export const novaAtivacao = () => ({ nome: '', A: 0, B: 0, C: 0, efeito: '' })
+// depois = id da ativação que precisa ter disparado antes desta poder ser usada;
+// acumula = ao disparar, põe n pontos do tipo k na ativação alvo (ex.: "acumule +2 Pressões em Percebidos!")
+export const novaAtivacao = () => ({ id: crypto.randomUUID(), nome: '', A: 0, B: 0, C: 0, efeito: '', depois: '', acumula: { alvo: '', k: 'C', n: 0 } })
 export const novaAmeaca = () => ({ nome: '', descricao: '', d6: 0, d10: 0, d12: 0, neutralizacao: 0, ativacoes: [novaAtivacao()] })
-export const novaCondicionante = () => ({ nome: '', efeito: '' })
+// ligada = id de uma ativação; modo 'ate' = vale até ela disparar, 'desde' = só vale depois que ela disparar
+export const novaCondicionante = () => ({ id: crypto.randomUUID(), nome: '', efeito: '', ligada: '', modo: 'ate' })
 
 export const novoConflito = () => ({
   nome: '',
@@ -71,6 +74,50 @@ export function ativar(at) {
 // am.neutralizado nas Ameaças. Nunca fica negativo.
 export const marcar = (alvo, campo, d) => (alvo[campo] = Math.max(0, (alvo[campo] || 0) + d))
 
+// ===== Símbolos nos textos: {A} Sucesso, {B} Adaptação, {C} Pressão, {d6} {d10} {d12} viram figuras
+export const SIMBOLOS_TEXTO = ['A', 'B', 'C', 'd6', 'd10', 'd12']
+export const partesTexto = (texto = '') =>
+  String(texto)
+    .split(/\{(A|B|C|d6|d10|d12)\}/)
+    .map((t, i) => (i % 2 ? { simbolo: t } : { texto: t }))
+    .filter((p) => p.simbolo || p.texto)
+
+// ===== Ligações entre ativações e condicionantes
+// Conflitos salvos antes das ligações não têm id nem os campos novos: completa sem mexer no resto
+export function completar(c) {
+  for (const el of [c, ...c.ameacas])
+    for (const at of el.ativacoes) {
+      at.id ||= crypto.randomUUID()
+      at.depois ??= ''
+      at.acumula ??= { alvo: '', k: 'C', n: 0 }
+    }
+  for (const co of c.condicionantes) {
+    co.id ||= crypto.randomUUID()
+    co.ligada ??= ''
+    co.modo ??= 'ate'
+  }
+  return c
+}
+// todas as ativações do Conflito e das Ameaças, com o nome de quem é dona
+export const todasAtivacoes = (c) => [c, ...c.ameacas].flatMap((el) => el.ativacoes.map((at) => ({ at, quem: el === c ? c.nome || 'Conflito' : el.nome || 'Ameaça' })))
+export const acharAtivacao = (c, id) => (id ? todasAtivacoes(c).find((x) => x.at.id === id)?.at : undefined)
+const disparou = (c, id) => (acharAtivacao(c, id)?.disparos || 0) > 0
+// ligação para uma ativação que foi apagada não trava nada
+export const liberada = (c, at) => !acharAtivacao(c, at.depois) || disparou(c, at.depois)
+export const vale = (c, co) => !acharAtivacao(c, co.ligada) || (co.modo === 'desde' ? disparou(c, co.ligada) : !disparou(c, co.ligada))
+// dispara a ativação: precisa estar liberada e completa; conta o disparo e acumula na ativação alvo
+// (sem passar do custo dela). Devolve quanto acumulou, ou false se não disparou.
+export function disparar(c, at) {
+  if (!liberada(c, at) || !ativar(at)) return false
+  at.disparos = (at.disparos || 0) + 1
+  const alvo = acharAtivacao(c, at.acumula?.alvo)
+  const { k = 'C', n = 0 } = at.acumula ?? {}
+  if (!alvo || alvo === at || !(n > 0)) return 0
+  const antes = investido(alvo)[k]
+  alvo.investido[k] = Math.min(alvo[k] || 0, antes + n)
+  return alvo.investido[k] - antes
+}
+
 // fim do Conflito: zera rolagens, pontos, investimentos e os Sucessos marcados
 export function zerar(c) {
   for (const ob of [...c.principais, ...c.secundarios]) ob.progresso = 0
@@ -78,7 +125,10 @@ export function zerar(c) {
   for (const el of [c, ...c.ameacas]) {
     el.rolagem = []
     el.pontos = { A: 0, B: 0, C: 0 }
-    for (const at of el.ativacoes) at.investido = { A: 0, B: 0, C: 0 }
+    for (const at of el.ativacoes) {
+      at.investido = { A: 0, B: 0, C: 0 }
+      at.disparos = 0
+    }
   }
   c.registro = []
 }
