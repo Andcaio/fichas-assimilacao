@@ -2,7 +2,7 @@
   import { rolarConflito } from './regras.js'
   import { mostrar } from './tela.svelte.js'
   import Texto from './Texto.svelte'
-  import { rolarElemento, investir, devolver, completa, falta, zerar, marcar, disparar as dispararAt, liberada, vale, acharAtivacao, acharObjetivo, custoObjetivo } from './conflito.js'
+  import { rolarElemento, investir, devolver, completa, falta, zerar, marcar, disparar as dispararAt, acionar, liberada, vale, acharAtivacao, acharObjetivo, custoObjetivo } from './conflito.js'
 
   // Modo de ativação: rola os dados do Conflito e de cada Ameaça e investe os pontos nas ativações.
   // infectados = quantos estão na cena (para os Sucessos dos objetivos); onmudou = salvar
@@ -27,6 +27,14 @@
       (acumulou ? ` (+${acumulou} ${NOME[at.acumula.k]} em ${alvo.nome || 'ativação sem nome'})` : '') +
       (ob && at.objetivo.n > 0 ? ` (${ob.nome || 'objetivo'} ${at.objetivo.modo === 'auxilia' ? '−' : '+'}${at.objetivo.n} Sucessos)` : '')
     c.registro = [`${quem}: ${at.nome || 'ativação sem nome'}${extra}`, ...(c.registro ?? [])].slice(0, 12)
+    onmudou()
+  }
+  // a condição de uma condicionante aconteceu: põe os pontos e anota no registro
+  function acionarCo(co) {
+    const entrou = acionar(c, co)
+    if (entrou === false) return
+    const alvo = acharAtivacao(c, co.gatilho.alvo)
+    c.registro = [`${co.nome || 'Condicionante'}: +${entrou} ${NOME[co.gatilho.k]} ${alvo ? 'em ' + (alvo.nome || 'ativação sem nome') : 'para investir'}`, ...(c.registro ?? [])].slice(0, 12)
     onmudou()
   }
   const nomeDe = (id) => acharAtivacao(c, id)?.nome || 'ativação sem nome'
@@ -189,6 +197,14 @@
                 {#if ligada}<span class="estado" class:valendo>{valendo ? 'Valendo' : co.modo === 'desde' ? 'Ainda não vale' : 'Encerrada'}</span>{/if}
               </span>
               {#if co.efeito}<Texto texto={co.efeito} tag="small" />{/if}
+              {#if co.gatilho?.n > 0}
+                <span class="gatilho">
+                  <button class="secundario" disabled={!valendo} onclick={() => acionarCo(co)} title={valendo ? 'Aconteceu: acionar a condicionante' : 'A condicionante não vale agora'}>
+                    Aconteceu: +{co.gatilho.n} {@render icone(co.gatilho.k)} {acharAtivacao(c, co.gatilho.alvo) ? 'em ' + nomeDe(co.gatilho.alvo) : 'para investir'}
+                  </button>
+                  {#if co.acionada}<small>{co.acionada}×</small>{/if}
+                </span>
+              {/if}
               {#if ligada}
                 <button class="link" onclick={() => irPara(co.ligada)}>
                   {co.modo === 'desde' ? 'Começa a valer quando ativar' : 'Vale até ativar'} {nomeDe(co.ligada)}
@@ -214,6 +230,23 @@
 </div>
 
 <style>
+  .gatilho {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .gatilho button {
+    padding: 3px 10px;
+    font-size: 0.82rem;
+    text-transform: none;
+  }
+  .gatilho small {
+    flex-basis: auto;
+    margin: 0;
+    color: #9a8f85;
+  }
   .no-objetivo {
     color: #e0806f;
   }

@@ -9,8 +9,11 @@ export const novoObjetivo = () => ({ id: crypto.randomUUID(), nome: '', sucessos
 const semObjetivo = () => ({ alvo: '', modo: 'atrapalha', n: 0 })
 export const novaAtivacao = () => ({ id: crypto.randomUUID(), nome: '', A: 0, B: 0, C: 0, efeito: '', depois: '', acumula: { alvo: '', k: 'C', n: 0 }, objetivo: semObjetivo() })
 export const novaAmeaca = () => ({ nome: '', descricao: '', d6: 0, d10: 0, d12: 0, neutralizacao: 0, ativacoes: [novaAtivacao()] })
-// ligada = id de uma ativação; modo 'ate' = vale até ela disparar, 'desde' = só vale depois que ela disparar
-export const novaCondicionante = () => ({ id: crypto.randomUUID(), nome: '', efeito: '', ligada: '', modo: 'ate' })
+// ligada = id de uma ativação; modo 'ate' = vale até ela disparar, 'desde' = só vale depois que ela disparar;
+// gatilho = botão no jogo para quando a condição acontece (ex.: ação brusca dos Infectados): dá n pontos do
+// tipo k para investir (alvo vazio) ou direto numa ativação (alvo = id)
+const semGatilho = () => ({ n: 0, k: 'C', alvo: '' })
+export const novaCondicionante = () => ({ id: crypto.randomUUID(), nome: '', efeito: '', ligada: '', modo: 'ate', gatilho: semGatilho() })
 
 export const novoConflito = () => ({
   nome: '',
@@ -99,6 +102,7 @@ export function completar(c) {
     co.id ||= crypto.randomUUID()
     co.ligada ??= ''
     co.modo ??= 'ate'
+    co.gatilho ??= semGatilho()
   }
   return c
 }
@@ -122,9 +126,24 @@ export function disparar(c, at) {
   const alvo = acharAtivacao(c, at.acumula?.alvo)
   const { k = 'C', n = 0 } = at.acumula ?? {}
   if (!alvo || alvo === at || !(n > 0)) return 0
-  const antes = investido(alvo)[k]
-  alvo.investido[k] = Math.min(alvo[k] || 0, antes + n)
-  return alvo.investido[k] - antes
+  return somarEm(alvo, k, n)
+}
+// põe n pontos do tipo k já investidos na ativação, sem passar do custo; devolve quanto entrou
+function somarEm(at, k, n) {
+  const antes = investido(at)[k]
+  at.investido[k] = Math.min(at[k] || 0, antes + n)
+  return at.investido[k] - antes
+}
+// a condição da condicionante aconteceu: só enquanto ela vale. Devolve quanto entrou, ou false
+export function acionar(c, co) {
+  const { n = 0, k = 'C', alvo } = co.gatilho ?? {}
+  if (!vale(c, co) || !(n > 0)) return false
+  co.acionada = (co.acionada || 0) + 1
+  const at = acharAtivacao(c, alvo)
+  if (at) return somarEm(at, k, n)
+  c.pontos ??= { A: 0, B: 0, C: 0 }
+  c.pontos[k] = (c.pontos[k] || 0) + n
+  return n
 }
 
 // fim do Conflito: zera rolagens, pontos, investimentos e os Sucessos marcados
@@ -142,6 +161,7 @@ export function zerar(c) {
       at.disparos = 0
     }
   }
+  for (const co of c.condicionantes ?? []) co.acionada = 0
   c.registro = []
 }
 

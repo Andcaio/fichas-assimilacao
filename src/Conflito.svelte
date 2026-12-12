@@ -319,6 +319,17 @@
               </select>
             {/if}
           </div>
+          <div class="liga">
+            Botão no jogo: cada vez que acontecer, +
+            <input class="campo n" type="number" min="0" max="30" bind:value={co.gatilho.n} aria-label="Quantos pontos o botão dá" />
+            <select class="campo" bind:value={co.gatilho.k} aria-label="Tipo de ponto do botão">
+              <option value="A">Sucesso</option>
+              <option value="B">Adaptação</option>
+              <option value="C">Pressão</option>
+            </select>
+            em
+            {@render escolherAtivacao(co.gatilho.alvo, (v) => (co.gatilho.alvo = v), 'pontos para investir do Conflito')}
+          </div>
         </div>
       {/each}
       <button type="button" class="mais" onclick={() => c.condicionantes.push(novaCondicionante())}>+ Condicionante</button>

@@ -194,3 +194,24 @@ test('ativação atrapalha ou auxilia um objetivo: muda os Sucessos pedidos, e z
   assert.equal(custoObjetivo(fuga, 2), 7)
   assert.ok(completar({ ...novoConflito(), principais: [{ nome: 'Fuga', sucessos: 0, porInfectado: 0, efeito: '' }] }).principais[0].id, 'objetivo antigo ganha id')
 })
+
+import { acionar } from './conflito.js'
+
+test('condicionante com gatilho: dá pontos para investir ou numa ativação, só enquanto vale', () => {
+  const { c, perc, furt } = patrulha()
+  const ambiente = { ...novaCondicionante(), nome: 'Ambiente Restrito', gatilho: { n: 1, k: 'C', alvo: '' } }
+  c.condicionantes.push(ambiente)
+  c.pontos = { A: 0, B: 0, C: 2 }
+  assert.equal(acionar(c, ambiente), 1)
+  assert.equal(c.pontos.C, 3, 'ponto extra para investir')
+  furt.gatilho = { n: 5, k: 'C', alvo: perc.id }
+  assert.equal(acionar(c, furt), 5)
+  assert.equal(acionar(c, furt), 2, 'não passa do custo de Percebidos!')
+  perc.investido = { A: 0, B: 0, C: 7 }
+  disparar(c, perc)
+  assert.equal(acionar(c, furt), false, 'Furtividade encerrada não aciona mais')
+  assert.equal(acionar(c, { ...novaCondicionante() }), false, 'sem gatilho não faz nada')
+  assert.equal(ambiente.acionada, 1)
+  zerar(c)
+  assert.equal(ambiente.acionada, 0)
+})
