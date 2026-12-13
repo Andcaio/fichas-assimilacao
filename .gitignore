@@ -10,6 +10,7 @@ dist/
 # PDFs do livro e da ficha oficial: material com direitos autorais, não vai para o GitHub
 *.pdf
 
-.claude/settings.local.json
+# configurações e worktrees do Claude Code: ficam só neste computador
+.claude/
 .DS_Store
 Thumbs.db
