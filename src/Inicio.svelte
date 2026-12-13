@@ -122,7 +122,6 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 14px;
-    align-items: start;
   }
   .grade.solo {
     grid-template-columns: minmax(0, 420px);
@@ -130,6 +129,10 @@
   @media (max-width: 860px) {
     .grade {
       grid-template-columns: minmax(0, 1fr);
+    }
+    /* uma caixa embaixo da outra: cada uma só do tamanho do conteúdo */
+    section {
+      min-height: 0;
     }
   }
   /* celular: 2 por bloco, para caber na tela sem rolar */
@@ -146,6 +149,8 @@
     padding: 12px 14px;
     display: grid;
     gap: 6px;
+    align-content: start;
+    min-height: 260px;
   }
   header {
     display: flex;
@@ -158,6 +163,8 @@
     color: var(--destaque);
   }
   .item {
+    min-height: 52px;
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     gap: 10px;
