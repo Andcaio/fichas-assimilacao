@@ -5,7 +5,8 @@
 
   // Ficha de um NPC (personagem do Assimilador): a mesma ficha dos Infectados (pág. 222),
   // guardada na campanha e visível só para o Assimilador. id = 'novo' ou o id salvo
-  let { campanha, id } = $props()
+  // enviar(personagem) devolve a função que manda a rolagem ao chat da campanha
+  let { campanha, id, enviar = null } = $props()
   const voltar = `#/campanhas/${campanha.id}/npcs`
 
   let f = $state(null)
@@ -102,7 +103,7 @@
 {:else if f === false}
   <p class="pagina fraco">Esse NPC não existe mais.</p>
 {:else}
-  <Painel bind:ficha={f} {editando} />
+  <Painel bind:ficha={f} {editando} onenviar={enviar ? enviar(f.nome || 'NPC') : null} mesa={campanha.nome} />
 {/if}
 
 <style>

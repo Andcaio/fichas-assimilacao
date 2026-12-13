@@ -7,7 +7,7 @@
 
   // Conflito salvo abre no modo de ativação; Editar conflito abre a partitura para mudar.
   // Só o Assimilador chega aqui (o banco também só entrega a ele). id = 'novo' ou o id salvo
-  let { campanha, id } = $props()
+  let { campanha, id, enviar = null } = $props()
   const voltar = `#/campanhas/${campanha.id}/conflitos`
 
   let c = $state(null)
@@ -283,7 +283,7 @@
 {:else if c === false}
   <p class="fraco">Esse Conflito não existe mais.</p>
 {:else if modo === 'jogo'}
-  <ConflitoJogo bind:c infectados={nCena} onmudou={guardar} />
+  <ConflitoJogo bind:c infectados={nCena} onmudou={guardar} {enviar} mesa={campanha.nome} />
   {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
 {:else}
   <form class="editor" onsubmit={salvar} novalidate>

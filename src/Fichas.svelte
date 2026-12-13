@@ -269,7 +269,7 @@
   {:else}
     <Painel bind:ficha={fichas[aberta]} editando={!painel} onenviar={mesa ? enviarAoChat : null} mesa={mesa?.nome} />
   {/if}
-  {#if chatAberto && mesa}<ChatMesa campanha={mesa} onfechar={() => (chatAberto = false)} />{/if}
+  {#if chatAberto && mesa}<ChatMesa campanha={mesa} nick={nomeDe(usuario)} personagem={fichas[aberta]?.nome} onfechar={() => (chatAberto = false)} />{/if}
 {:else if usuario && id.startsWith('campanhas')}
   <!-- lendo a ficha de um jogador (campanhas/<id>/<ficha>), a tela tem a barra dela -->
   <Topo rota={id} {usuario} {onsair} oncriar={criar} />

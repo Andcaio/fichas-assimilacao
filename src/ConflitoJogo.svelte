@@ -6,14 +6,34 @@
 
   // Modo de ativação: rola os dados do Conflito e de cada Ameaça e investe os pontos nas ativações.
   // infectados = quantos estão na cena (para os Sucessos dos objetivos); onmudou = salvar
-  let { c = $bindable(), infectados = 1, onmudou } = $props()
+  // enviar(personagem) devolve a função que manda a rolagem ao chat da campanha (mesa = nome dela)
+  let { c = $bindable(), infectados = 1, onmudou, enviar = null, mesa = '' } = $props()
   const NOME = { A: 'Sucesso', B: 'Adaptação', C: 'Pressão' }
   const ICONE = { A: 'sucesso', B: 'adaptacao', C: 'pressao' }
   const TIPOS = ['A', 'B', 'C']
 
   let n = $state(infectados)
   const feito = (deu) => deu && onmudou()
+  async function aoChat(el, titulo, quem) {
+    const marca = (v) => (envios = new Map(envios).set(el, v))
+    marca('enviando')
+    try {
+      await enviar(quem)({
+        tipo: 'mestre',
+        uso: `${titulo}: ${quem}`,
+        dados: el.rolagem.map(({ dado, simbolos, face }) => ({ dado, simbolos, face })),
+        mantidos: el.rolagem.map((_, i) => i)
+      })
+      marca('enviado')
+    } catch (e) {
+      marca(e?.message || 'Não deu para enviar.')
+    }
+  }
+  // estado do envio de cada rolagem: '' | 'enviando' | 'enviado' | erro (some ao rolar de novo)
+  let envios = $state(new Map())
   function rolar(el) {
+    envios.delete(el)
+    envios = new Map(envios)
     rolarElemento(el, rolarConflito)
     mostrar(el.rolagem, { quem: 'Assimilador' })
     onmudou()
@@ -126,6 +146,15 @@
           </span>
         {/each}
       </div>
+      {#if enviar}
+        {@const envio = envios.get(el) ?? ''}
+        <p class="ao-chat">
+          <button class="secundario" onclick={() => aoChat(el, titulo, quem)} disabled={envio === 'enviando' || envio === 'enviado'}>
+            {envio === 'enviado' ? '✓ Enviado ao chat' : envio === 'enviando' ? 'Enviando…' : `Enviar ao chat · ${mesa}`}
+          </button>
+          {#if envio && envio !== 'enviando' && envio !== 'enviado'}<small class="falhou">{envio}</small>{/if}
+        </p>
+      {/if}
     {/if}
     <p class="pontos" class:sobra={soltos(el) > 0}>
       Pontos para investir:
@@ -287,6 +316,26 @@
   }
   .etapas li {
     display: block;
+  }
+  .ao-chat {
+    margin: 6px 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .ao-chat button {
+    padding: 4px 12px;
+    background: none;
+    border: 1px solid var(--borda);
+    color: var(--texto-2);
+    font-size: 0.95em;
+  }
+  .ao-chat button:disabled {
+    opacity: 0.7;
+  }
+  .falhou {
+    color: var(--perigo);
   }
   .trocado {
     opacity: 0.45;

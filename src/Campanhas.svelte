@@ -18,6 +18,7 @@
   const sub = $derived(['conflitos', 'npcs', 'anotacoes'].includes(partes[2]) ? partes[2] : '')
   const fichaVista = $derived(sub ? '' : partes[2])
   const eu = usuario.id
+  const nick = banco.nomeDe(usuario)
 
   let lista = $state([])
   let chatAberto = $state(false) // fica aberto ao trocar de aba dentro da campanha
@@ -95,6 +96,21 @@
     const f = daMesa.find((x) => x.id === fichaVista)
     vista = f ? { ...$state.snapshot(f), travada: true } : null
   })
+  // manda uma rolagem ao chat desta campanha em nome de um personagem (ficha vista, NPC, Conflito)
+  const enviarComo = (personagem) => async (rolagem) => {
+    try {
+      await banco.enviarRolagem(aberta.id, personagem || 'Sem nome', nick, rolagem)
+    } catch (e) {
+      throw new Error(banco.traduzir(e))
+    }
+    if (matchMedia('(min-width: 1100px)').matches) chatAberto = true // em tela menor o chat cobriria a rolagem
+  }
+  // quem rola pela caixa do chat: o Assimilador, ou o jogador com a ficha que levou para a mesa
+  const quemRolaNoChat = $derived.by(() => {
+    if (souMestre) return 'Assimilador'
+    const vaga = jogadores.find((j) => j.jogador === eu)
+    return fichas.find((f) => f.id === vaga?.ficha)?.nome || nick
+  })
   const donoVista = $derived(jogadores.find((j) => j.ficha === fichaVista)?.nome || 'jogador')
 
 </script>
@@ -122,7 +138,7 @@
     <small>Ficha de {donoVista} · só leitura: o que mudar aqui não é salvo</small>
   </nav>
   {#if vista}
-    {#key vista.id}<Painel bind:ficha={vista} editando={false} />{/key}
+    {#key vista.id}<Painel bind:ficha={vista} editando={false} onenviar={aberta ? enviarComo(vista.nome) : null} mesa={aberta?.nome} />{/key}
   {:else}
     <p class="pagina fraco">{carregando || !mesaPronta ? 'Carregando…' : 'Essa ficha não está mais nesta campanha.'}</p>
   {/if}
@@ -130,9 +146,9 @@
   {#key partes[3]}
     {#if sub === 'npcs'}
       <div class="faixa">{@render abas()}</div>
-      <Npc campanha={aberta} id={partes[3]} />
+      <Npc campanha={aberta} id={partes[3]} enviar={enviarComo} />
     {:else}
-      <main class="pagina">{@render abas()}<Conflito campanha={aberta} id={partes[3]} /></main>
+      <main class="pagina">{@render abas()}<Conflito campanha={aberta} id={partes[3]} enviar={enviarComo} /></main>
     {/if}
   {/key}
 {:else if partes[1]}
@@ -209,7 +225,7 @@
   </main>
 {/if}
 
-{#if chatAberto && aberta && partes[1]}<ChatMesa campanha={aberta} mestre={souMestre} nick={banco.nomeDe(usuario)} onfechar={() => (chatAberto = false)} />{/if}
+{#if chatAberto && aberta && partes[1]}<ChatMesa campanha={aberta} mestre={souMestre} {nick} personagem={quemRolaNoChat} onfechar={() => (chatAberto = false)} />{/if}
 
 <style>
   .dois {

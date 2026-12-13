@@ -6,8 +6,8 @@
   import { mostrar } from './tela.svelte.js'
 
   // Chat de rolagens da campanha, num painel à direita. campanha = { id, nome }
-  // mestre: pode rolar direto daqui e limpar o chat; nick = nome de quem está usando
-  let { campanha, onfechar, mestre = false, nick = '' } = $props()
+  // mestre: pode limpar o chat; nick = nome de quem está usando; personagem = em nome de quem rola pela caixa
+  let { campanha, onfechar, mestre = false, nick = '', personagem = '' } = $props()
   const NOME = { A: ['Sucesso', 'Sucessos'], B: ['Adaptação', 'Adaptações'], C: ['Pressão', 'Pressões'] }
   const ICONE = { A: 'sucesso', B: 'adaptacao', C: 'pressao' }
 
@@ -47,7 +47,7 @@
     return () => document.documentElement.classList.remove('com-chat')
   })
 
-  // rolagem do Assimilador: escolhe quantos dados de cada; todos contam
+  // rolagem pela caixa do chat (todos da mesa): escolhe quantos dados de cada; todos contam
   let qtd = $state({ d6: 0, d10: 0, d12: 0 })
   let uso = $state('')
   let ocupado = $state(false)
@@ -57,11 +57,12 @@
     ocupado = true
     erro = ''
     const dados = rolarConflito(qtd.d6, qtd.d10, qtd.d12)
-    mostrar(dados, { quem: 'Assimilador' })
+    const quem = personagem || nick || 'Sem nome'
+    mostrar(dados, { quem })
     try {
-      await banco.enviarRolagem(campanha.id, 'Assimilador', nick, {
+      await banco.enviarRolagem(campanha.id, quem, nick, {
         tipo: 'mestre',
-        uso: uso.trim() || 'Rolagem do Assimilador',
+        uso: uso.trim() || 'Rolagem livre',
         dados: dados.map(({ dado, simbolos, face }) => ({ dado, simbolos, face })),
         mantidos: dados.map((_, i) => i)
       })
@@ -135,7 +136,7 @@
   </div>
   {#if msgs !== null && erro}<p class="erro" role="alert">{erro}</p>{/if}
 
-  {#if mestre}
+  {#if msgs !== null}
     <form class="rolar" onsubmit={(e) => (e.preventDefault(), rolarAqui())}>
       <div class="qtds">
         {#each ['d6', 'd10', 'd12'] as t}
