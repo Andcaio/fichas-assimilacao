@@ -42,12 +42,9 @@
 <main>
   <div class="cabeca">
     <h1>{usuario ? `Olá, ${nomeDe(usuario)}` : 'Início'}</h1>
-    <div class="atalhos">
-      <button class="principal" onclick={oncriar}>+ Nova ficha</button>
-      {#if usuario}
-        <a class="secundario" href="#/campanhas">Criar ou entrar em campanha</a>
-      {/if}
-    </div>
+    {#if usuario}
+      <a class="secundario" href="#/campanhas">Criar ou entrar em campanha</a>
+    {/if}
   </div>
 
   <div class="grade" class:solo={!usuario}>
@@ -62,7 +59,8 @@
           </span>
         </a>
       {:else}
-        <p class="vazio">Nenhuma ficha ainda. Crie a primeira!</p>
+        <p class="vazio">Nenhuma ficha ainda.</p>
+        <button class="principal" onclick={oncriar}>Criar a primeira ficha</button>
       {/each}
     </section>
 
@@ -85,7 +83,7 @@
     max-width: 1100px;
     margin: 0 auto;
     padding: 24px 16px;
-    color: #ece6df;
+    color: var(--texto);
     display: grid;
     gap: 18px;
   }
@@ -97,13 +95,9 @@
     justify-content: space-between;
   }
   h1 {
-    font-size: 1.8rem;
-    color: #d9a066;
-  }
-  .atalhos {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+    font-size: clamp(2rem, 5vw, 3rem);
+    line-height: 1;
+    color: var(--texto);
   }
   .principal,
   .secundario {
@@ -118,11 +112,11 @@
     border: 0;
   }
   .secundario {
-    border: 1px solid #3a3532;
-    color: #ece6df;
+    border: 1px solid var(--borda);
+    color: var(--texto);
   }
   .secundario:hover {
-    border-color: #d9a066;
+    border-color: var(--destaque);
   }
   .grade {
     display: grid;
@@ -145,9 +139,10 @@
     }
   }
   section {
-    background: #262322;
-    border: 1px solid #3a3532;
-    border-radius: 8px;
+    background: var(--cartao);
+    border: 1px solid var(--borda);
+    border-top: 3px solid var(--destaque);
+    border-radius: 2px 2px 8px 8px;
     padding: 12px 14px;
     display: grid;
     gap: 6px;
@@ -159,17 +154,15 @@
     margin-bottom: 2px;
   }
   h2 {
-    font-size: 1.05rem;
-    color: #d9a066;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-size: 1.3rem;
+    color: var(--destaque);
   }
   header a {
     font-size: 0.82rem;
-    color: #9a8f85;
+    color: var(--apagado);
   }
   header a:hover {
-    color: #d9a066;
+    color: var(--destaque);
   }
   .item {
     display: flex;
@@ -182,8 +175,8 @@
     text-decoration: none;
   }
   .item:hover {
-    border-color: #d9a066;
-    background: #1f1c1b;
+    border-color: var(--destaque);
+    background: var(--fundo-2);
   }
   .retrato {
     flex: none;
@@ -192,10 +185,10 @@
     display: grid;
     place-items: center;
     overflow: hidden;
-    background: #1b1918;
-    border: 1px solid #3a3532;
+    background: var(--fundo);
+    border: 1px solid var(--borda);
     font: 600 1.1rem var(--titulo);
-    color: #9a8f85;
+    color: var(--apagado);
   }
   .retrato img {
     width: 100%;
@@ -214,10 +207,20 @@
   }
   .texto small,
   .vazio {
-    color: #9a8f85;
+    color: var(--apagado);
     font-size: 0.85rem;
   }
   .vazio {
     margin: 4px 0;
+  }
+  section .principal {
+    justify-self: start;
+  }
+  /* campanhas que o usuário assimila (mestra) levam a marca roxa */
+  section:nth-of-type(2) {
+    border-top-color: var(--roxo);
+  }
+  section:nth-of-type(2) h2 {
+    color: var(--roxo-claro);
   }
 </style>

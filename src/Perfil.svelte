@@ -106,6 +106,6 @@
 
 <style>
   .perigosa {
-    border-color: #e05d5266;
+    border-color: color-mix(in srgb, var(--perigo) 40%, transparent);
   }
 </style>

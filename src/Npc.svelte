@@ -117,7 +117,7 @@
     align-items: center;
   }
   .barra a {
-    color: #ece6df;
+    color: var(--texto);
     font-weight: 600;
   }
   .acoes {
@@ -127,6 +127,6 @@
     align-items: center;
   }
   small {
-    color: #d9a066;
+    color: var(--destaque);
   }
 </style>

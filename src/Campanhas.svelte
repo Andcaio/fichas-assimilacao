@@ -128,7 +128,7 @@
 {#if fichaVista}
   <!-- ficha de um jogador, só para ler -->
   <nav class="barra">
-    <span><a href="#/" title="Ir para o Início">⌂ Início</a> · <a href="#/campanhas/{partes[1]}">← {aberta?.nome ?? 'Campanha'}</a>
+    <span><a href="#/campanhas/{partes[1]}">← {aberta?.nome ?? 'Campanha'}</a>
       {#if aberta}· <button class="chat-botao" class:atual={chatAberto} aria-pressed={chatAberto} onclick={() => (chatAberto = !chatAberto)}>Chat de rolagens</button> {@render dados3d()}{/if}</span>
     <small>Ficha de {donoVista} · só leitura: o que mudar aqui não é salvo</small>
   </nav>
@@ -243,10 +243,10 @@
     gap: 2px;
   }
   .item:hover {
-    border-color: #d9a066;
+    border-color: var(--destaque);
   }
   small {
-    color: #9a8f85;
+    color: var(--apagado);
   }
   .abas {
     display: flex;
@@ -263,28 +263,28 @@
   }
   .lista-abas a {
     padding: 5px 14px;
-    border: 1px solid #3a3532;
+    border: 1px solid var(--borda);
     border-radius: 999px;
-    color: #c9bfb5;
+    color: var(--texto-2);
     text-decoration: none;
   }
   .lista-abas a:hover {
-    border-color: #d9a066;
+    border-color: var(--destaque);
   }
   .chat-botao {
     padding: 5px 14px;
-    border: 1px solid #3a3532;
+    border: 1px solid var(--borda);
     border-radius: 999px;
     background: none;
-    color: #c9bfb5;
+    color: var(--texto-2);
     font: inherit;
   }
   .chat-botao:hover {
-    border-color: #d9a066;
+    border-color: var(--destaque);
   }
   .chat-botao.atual {
-    border-color: #d9a066;
-    color: #d9a066;
+    border-color: var(--destaque);
+    color: var(--destaque);
   }
   .barra .chat-botao {
     padding: 2px 10px;
@@ -295,14 +295,14 @@
     padding: 14px 16px 0;
   }
   .lista-abas a.atual {
-    background: #d9a066;
-    border-color: #d9a066;
-    color: #1b1918;
+    background: var(--destaque);
+    border-color: var(--destaque);
+    color: var(--fundo);
     font-weight: 600;
   }
   .voltar,
   .barra a {
-    color: #ece6df;
+    color: var(--texto);
     font-weight: 600;
   }
   .barra {
@@ -316,7 +316,7 @@
     align-items: baseline;
   }
   .barra small {
-    color: #d9a066;
+    color: var(--destaque);
   }
   .codigo-campo {
     text-transform: uppercase;

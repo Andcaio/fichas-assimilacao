@@ -76,10 +76,10 @@
     margin: 0;
   }
   small {
-    color: #9a8f85;
+    color: var(--apagado);
   }
   small.erro {
-    color: #e05d52;
+    color: var(--perigo);
   }
   textarea {
     resize: vertical;

@@ -49,7 +49,7 @@
     height: auto;
     overflow: visible;
     opacity: 0.75;
-    filter: drop-shadow(0 0 3px #9b5de5);
+    filter: drop-shadow(0 0 3px var(--roxo));
   }
   .tl {
     top: 0;

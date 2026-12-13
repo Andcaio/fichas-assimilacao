@@ -3,7 +3,6 @@
   import Login from './Login.svelte'
   import { temBanco, sessaoAtual, aoMudarSessao, sair } from './banco.js'
 
-  document.documentElement.style.background = '#1b1918'
 
   // undefined = verificando a sessão, false = deslogado, objeto = conta logada,
   // null = sem banco configurado (sem contas, tudo fica no navegador)
@@ -69,6 +68,6 @@
   .carregando {
     text-align: center;
     margin-top: 80px;
-    color: #9a8f85;
+    color: var(--apagado);
   }
 </style>

@@ -221,12 +221,12 @@
     aspect-ratio: 4 / 3;
     border-radius: 6px;
     overflow: hidden;
-    background: #1b1918;
-    border: 1px solid #3a3532;
+    background: var(--fundo);
+    border: 1px solid var(--borda);
     display: grid;
     place-items: center;
     font: 700 3rem var(--titulo);
-    color: #3a3532;
+    color: var(--borda);
   }
   .capa img {
     width: 100%;
@@ -247,7 +247,7 @@
     line-height: 1.45;
   }
   .descricao.vazia {
-    color: #9a8f85;
+    color: var(--apagado);
     font-style: italic;
   }
   textarea {
@@ -259,7 +259,7 @@
     font-size: inherit;
     text-transform: none;
     letter-spacing: 0;
-    color: #ece6df;
+    color: var(--texto);
   }
   .arquivo input {
     display: none;
@@ -277,15 +277,15 @@
     align-items: center;
     gap: 10px;
     padding: 8px 10px;
-    border: 1px solid #3a3532;
+    border: 1px solid var(--borda);
     border-radius: 6px;
-    background: #1f1c1b;
+    background: var(--fundo-2);
     color: inherit;
     text-decoration: none;
     min-width: 0;
   }
   a.personagem:hover {
-    border-color: #d9a066;
+    border-color: var(--destaque);
   }
   .retrato {
     flex: none;
@@ -294,10 +294,10 @@
     display: grid;
     place-items: center;
     overflow: hidden;
-    background: #1b1918;
-    border: 1px solid #3a3532;
+    background: var(--fundo);
+    border: 1px solid var(--borda);
     font: 600 1.2rem var(--titulo);
-    color: #9a8f85;
+    color: var(--apagado);
   }
   .retrato img {
     width: 100%;
@@ -314,11 +314,11 @@
     white-space: nowrap;
   }
   .texto small {
-    color: #9a8f85;
+    color: var(--apagado);
     font-size: 0.82rem;
   }
   .texto .nick {
-    color: #d9a066;
+    color: var(--destaque);
   }
   .vaga {
     position: relative;
@@ -336,18 +336,18 @@
     right: 4px;
     background: none;
     border: 0;
-    color: #9a8f85;
+    color: var(--apagado);
     font-size: 1.1rem;
     line-height: 1;
     padding: 2px 6px;
   }
   .tirar:hover {
-    color: #e05d52;
+    color: var(--perigo);
   }
   .convite {
-    background: #262322;
-    color: #ece6df;
-    border: 1px solid #3a3532;
+    background: var(--cartao);
+    color: var(--texto);
+    border: 1px solid var(--borda);
     border-radius: 10px;
     padding: 20px 24px;
     max-width: 360px;
@@ -361,12 +361,12 @@
     background: #000a;
   }
   .convite h2 {
-    color: #d9a066;
+    color: var(--destaque);
   }
   .codigo {
     font: 700 2rem var(--titulo);
     letter-spacing: 0.25em;
-    color: #d9a066;
+    color: var(--destaque);
     text-align: center;
   }
 </style>

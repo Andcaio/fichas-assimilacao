@@ -86,26 +86,26 @@
     max-width: 380px;
     box-sizing: border-box;
     margin: 48px auto;
-    background: #262322;
-    border: 1px solid #3a3532;
+    background: var(--cartao);
+    border: 1px solid var(--borda);
     border-radius: 10px;
     padding: 24px 28px;
-    color: #ece6df;
+    color: var(--texto);
     color-scheme: dark;
   }
   h1 {
     font-size: 1.6rem;
-    color: #d9a066;
+    color: var(--destaque);
   }
   .intro {
     margin: 4px 0 18px;
-    color: #9a8f85;
+    color: var(--apagado);
     font-size: 0.9rem;
   }
   .abas {
     display: flex;
     gap: 18px;
-    border-bottom: 1px solid #3a3532;
+    border-bottom: 1px solid var(--borda);
     margin-bottom: 16px;
   }
   .abas button {
@@ -113,15 +113,15 @@
     border: 0;
     border-bottom: 2px solid transparent;
     padding: 6px 0;
-    color: #9a8f85;
+    color: var(--apagado);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     font-size: 0.8rem;
   }
   .abas button[aria-selected='true'] {
-    color: #d9a066;
-    border-bottom-color: #d9a066;
+    color: var(--destaque);
+    border-bottom-color: var(--destaque);
   }
   form {
     display: grid;
@@ -133,12 +133,12 @@
     font-size: 0.7rem;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #9a8f85;
+    color: var(--apagado);
   }
   .campo {
-    background: #1b1918;
-    color: #ece6df;
-    border: 1px solid #3a3532;
+    background: var(--fundo);
+    color: var(--texto);
+    border: 1px solid var(--borda);
     border-radius: 4px;
     padding: 7px 9px;
     font: inherit;
@@ -147,12 +147,12 @@
     letter-spacing: 0;
   }
   .campo:focus {
-    outline: 2px solid #d9a066;
+    outline: 2px solid var(--destaque);
     outline-offset: -1px;
   }
   .erro {
     margin: 0;
-    color: #e05d52;
+    color: var(--perigo);
     font-size: 0.88rem;
   }
   .aviso {
@@ -162,7 +162,7 @@
   }
   .saiu {
     margin: -8px 0 16px;
-    color: #d9a066;
+    color: var(--destaque);
   }
   .enviar {
     margin-top: 4px;

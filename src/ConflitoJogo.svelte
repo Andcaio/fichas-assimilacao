@@ -52,7 +52,7 @@
   function irPara(id) {
     const el = document.getElementById('at-' + id)
     el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    el?.animate([{ outline: '2px solid #d9a066' }, { outline: '2px solid transparent' }], { duration: 1400 })
+    el?.animate([{ outline: '2px solid #d3b062' }, { outline: '2px solid transparent' }], { duration: 1400 })
   }
   // anotações abertas ou fechadas: lembra neste navegador
   const CHAVE_NOTAS = 'fichas-assimilacao:notas-conflito'
@@ -283,7 +283,7 @@
     display: grid;
     gap: 3px;
     font-size: 0.85rem;
-    color: #9a8f85;
+    color: var(--apagado);
   }
   .etapas li {
     display: block;
@@ -294,14 +294,14 @@
   }
   .aviso-troca {
     margin: 4px 0 0;
-    color: #d9a066;
+    color: var(--destaque);
     font-size: 0.82rem;
   }
   .etapas li.agora {
-    color: #ece6df;
+    color: var(--texto);
   }
   .etapas li.agora b {
-    color: #d9a066;
+    color: var(--destaque);
   }
   .etapas li.passou {
     opacity: 0.5;
@@ -324,7 +324,7 @@
   .gatilho small {
     flex-basis: auto;
     margin: 0;
-    color: #9a8f85;
+    color: var(--apagado);
   }
   .no-objetivo {
     color: #e0806f;
@@ -348,13 +348,13 @@
     font-size: 0.82rem;
   }
   .ligado small {
-    color: #9a8f85;
+    color: var(--apagado);
   }
   .link {
     padding: 0;
     border: 0;
     background: none;
-    color: #d9a066;
+    color: var(--destaque);
     font: inherit;
     font-size: 0.82rem;
     text-align: left;
@@ -367,13 +367,13 @@
     margin-left: 6px;
     padding: 0 7px;
     border-radius: 999px;
-    border: 1px solid #3a3532;
-    color: #9a8f85;
+    border: 1px solid var(--borda);
+    color: var(--apagado);
     font-size: 0.7rem;
   }
   .estado.valendo {
-    border-color: #d9a066;
-    color: #d9a066;
+    border-color: var(--destaque);
+    color: var(--destaque);
   }
   li.encerrada > span:first-child {
     text-decoration: line-through;
@@ -397,7 +397,7 @@
   }
   .notas summary h2::after {
     content: ' ▾';
-    color: #9a8f85;
+    color: var(--apagado);
   }
   .notas:not([open]) summary h2::after {
     content: ' ▸';
@@ -426,7 +426,7 @@
   .jogo :global(.conceito) {
     margin: 0;
     white-space: pre-line;
-    color: #c9bfb5;
+    color: var(--texto-2);
   }
   .elemento header {
     display: flex;
@@ -442,7 +442,7 @@
     font-size: 0.72rem;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: #d9a066;
+    color: var(--destaque);
   }
   .icone {
     width: 18px;
@@ -466,9 +466,9 @@
     justify-content: center;
     gap: 1px;
     padding: 9px 3px 2px;
-    border: 2px solid #3a3532;
+    border: 2px solid var(--borda);
     border-radius: 6px;
-    background: #1f1c1b;
+    background: var(--fundo-2);
   }
   .dado.d10 {
     border-radius: 12px;
@@ -493,7 +493,7 @@
     top: 1px;
     left: 4px;
     font-size: 0.55rem;
-    color: #9a8f85;
+    color: var(--apagado);
   }
   .vazio {
     color: #6b625b;
@@ -504,30 +504,30 @@
     gap: 6px 12px;
     align-items: center;
     margin: 0;
-    color: #9a8f85;
+    color: var(--apagado);
   }
   .pontos.sobra {
-    color: #ece6df;
+    color: var(--texto);
   }
   .ponto {
     font-weight: 700;
     font-size: 1.05rem;
   }
   .pontos small {
-    color: #d9a066;
+    color: var(--destaque);
   }
   .ativacoes {
     display: grid;
     gap: 8px;
   }
   .ativacao {
-    border: 1px solid #3a3532;
+    border: 1px solid var(--borda);
     border-radius: 6px;
     padding: 8px 10px;
   }
   .ativacao.pronta {
-    border-color: #d9a066;
-    background: #d9a0661a;
+    border-color: var(--destaque);
+    background: color-mix(in srgb, var(--destaque) 10%, transparent);
   }
   .linha-at {
     display: flex;
@@ -545,30 +545,30 @@
   }
   .custo {
     display: inline-flex;
-    border: 1px solid #3a3532;
+    border: 1px solid var(--borda);
     border-radius: 4px;
     overflow: hidden;
   }
   .custo button {
     background: none;
     border: 0;
-    color: #ece6df;
+    color: var(--texto);
     padding: 4px 8px;
     font-weight: 600;
   }
   .custo .menos {
-    border-right: 1px solid #3a3532;
-    color: #9a8f85;
+    border-right: 1px solid var(--borda);
+    color: var(--apagado);
   }
   .custo button:not(:disabled):hover {
-    background: #d9a06633;
+    background: color-mix(in srgb, var(--destaque) 20%, transparent);
   }
   .custo button:disabled {
     opacity: 0.45;
   }
   .ativar {
-    background: #d9a066;
-    color: #1b1918;
+    background: var(--destaque);
+    color: var(--fundo);
     border: 0;
     border-radius: 4px;
     padding: 5px 14px;
@@ -577,7 +577,7 @@
   .jogo :global(.efeito) {
     margin: 4px 0 0;
     font-size: 0.88rem;
-    color: #c9bfb5;
+    color: var(--texto-2);
     white-space: pre-line;
   }
   h3 {
@@ -585,7 +585,7 @@
     font-size: 0.72rem;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: #9a8f85;
+    color: var(--apagado);
   }
   ul {
     list-style: none;
@@ -602,7 +602,7 @@
   }
   li :global(small) {
     flex-basis: 100%;
-    color: #9a8f85;
+    color: var(--apagado);
   }
   .contador {
     display: inline-flex;
@@ -613,15 +613,15 @@
   .contador button {
     width: 26px;
     height: 26px;
-    border: 1px solid #3a3532;
+    border: 1px solid var(--borda);
     border-radius: 4px;
     background: none;
-    color: #ece6df;
+    color: var(--texto);
     font-weight: 700;
     line-height: 1;
   }
   .contador button:not(:disabled):hover {
-    border-color: #d9a066;
+    border-color: var(--destaque);
   }
   .contador button:disabled {
     opacity: 0.4;
@@ -648,7 +648,7 @@
     flex-wrap: wrap;
     gap: 6px;
     align-items: center;
-    color: #c9bfb5;
+    color: var(--texto-2);
   }
   .dica {
     margin: 0;
@@ -664,12 +664,12 @@
   }
   .registro.etapa-reg {
     padding-left: 14px;
-    color: #d9a066;
+    color: var(--destaque);
   }
   .registro {
     margin: 0;
     padding: 4px 0;
-    border-bottom: 1px solid #3a3532;
+    border-bottom: 1px solid var(--borda);
     font-size: 0.9rem;
   }
   .cartao > .secundario {

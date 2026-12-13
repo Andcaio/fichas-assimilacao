@@ -68,7 +68,7 @@
     text-decoration: none;
   }
   .item:hover {
-    border-color: #d9a066;
+    border-color: var(--destaque);
   }
   .texto {
     display: grid;
@@ -76,7 +76,7 @@
     min-width: 0;
   }
   small {
-    color: #9a8f85;
+    color: var(--apagado);
   }
   .fora {
     color: #e8c48f;
@@ -98,7 +98,7 @@
     place-items: center;
     background: #2a2624;
     font: 600 1.3rem var(--titulo);
-    color: #d9a066;
+    color: var(--destaque);
   }
   .retrato img {
     width: 100%;

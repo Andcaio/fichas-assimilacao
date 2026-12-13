@@ -230,9 +230,9 @@
 />
 
 {#if aberta >= 0}
+  <Topo rota="fichas" {usuario} {onsair} oncriar={criar} />
   <nav>
     <span class="acoes">
-      <a class="inicio" href="#/" title="Ir para o Início">⌂ Início</a>
       <a href="#/fichas">← Todas as fichas</a>
       {#if mesa}
         <a href="#/campanhas/{mesa.id}">← {mesa.nome}</a>
@@ -271,20 +271,19 @@
   {#if chatAberto && mesa}<ChatMesa campanha={mesa} onfechar={() => (chatAberto = false)} />{/if}
 {:else if usuario && id.startsWith('campanhas')}
   <!-- lendo a ficha de um jogador (campanhas/<id>/<ficha>), a tela tem a barra dela -->
-  {#if id.split('/').length < 3 || ['conflitos', 'npcs', 'anotacoes'].includes(id.split('/')[2])}<Topo rota={id} {usuario} {onsair} />{/if}
+  <Topo rota={id} {usuario} {onsair} oncriar={criar} />
   <Campanhas {usuario} {fichas} rota={id} />
 {:else if usuario && id === 'perfil'}
-  <Topo rota={id} {usuario} {onsair} />
+  <Topo rota={id} {usuario} {onsair} oncriar={criar} />
   <Perfil {usuario} {onsair} chave={CHAVE} />
 {:else if id !== 'fichas'}
   <!-- #/ (e ficha que não existe mais) cai no Início -->
-  <Topo rota="" {usuario} {onsair} />
+  <Topo rota="" {usuario} {onsair} oncriar={criar} />
   <Inicio {usuario} {fichas} {recentes} oncriar={criar} />
 {:else}
-  <Topo rota="fichas" {usuario} {onsair} />
+  <Topo rota="fichas" {usuario} {onsair} oncriar={criar} />
   <main>
     <h1>Minhas fichas</h1>
-    <button class="nova" onclick={criar}>+ Nova ficha</button>
     {#if estadoBanco !== 'ok'}
       <p class="banco {estadoBanco}">
         {#if estadoBanco === 'local'}Fichas salvas só neste navegador (banco não configurado).
@@ -304,7 +303,8 @@
         <button class="excluir" onclick={() => excluir(i)}>Excluir</button>
       </article>
     {:else}
-      <p>Nenhuma ficha ainda. Crie a primeira!</p>
+      <p>Nenhuma ficha ainda.</p>
+      <button class="nova" onclick={criar}>Criar a primeira ficha</button>
     {/each}
   </main>
 {/if}
@@ -355,30 +355,30 @@
     color: var(--vermelho);
   }
   nav :is(a, small) {
-    color: #ece6df;
+    color: var(--texto);
   }
   .voltar {
     background: none;
-    border: 1px solid #3a3532;
+    border: 1px solid var(--borda);
     border-radius: 4px;
     padding: 6px 14px;
-    color: #ece6df;
+    color: var(--texto);
   }
   .voltar[aria-pressed='true'] {
-    border-color: #d9a066;
-    color: #d9a066;
+    border-color: var(--destaque);
+    color: var(--destaque);
   }
   .mesa {
-    background: #1f1c1b;
-    color: #ece6df;
-    border: 1px solid #3a3532;
+    background: var(--fundo-2);
+    color: var(--texto);
+    border: 1px solid var(--borda);
     border-radius: 4px;
     padding: 5px 8px;
   }
   dialog {
-    background: #262322;
-    color: #ece6df;
-    border: 1px solid #3a3532;
+    background: var(--cartao);
+    color: var(--texto);
+    border: 1px solid var(--borda);
     border-radius: 10px;
     padding: 20px 24px;
     max-width: 380px;
@@ -387,10 +387,10 @@
     background: #000a;
   }
   dialog h2 {
-    color: #d9a066;
+    color: var(--destaque);
   }
   dialog p {
-    color: #9a8f85;
+    color: var(--apagado);
   }
   dialog div {
     display: flex;
@@ -399,10 +399,10 @@
   }
   .nao {
     background: none;
-    border: 1px solid #e05d52;
+    border: 1px solid var(--perigo);
     border-radius: 4px;
     padding: 6px 16px;
-    color: #e05d52;
+    color: var(--perigo);
     font-weight: 600;
   }
   /* lista de fichas, no mesmo visual do painel */
@@ -410,13 +410,13 @@
     max-width: 760px;
     margin: 0 auto;
     padding: 28px 16px;
-    color: #ece6df;
+    color: var(--texto);
     display: grid;
     gap: 10px;
   }
   main h1 {
     font-size: 2rem;
-    color: #d9a066;
+    color: var(--destaque);
   }
   .nova {
     justify-self: start;
@@ -432,13 +432,13 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    background: #262322;
-    border: 1px solid #3a3532;
+    background: var(--cartao);
+    border: 1px solid var(--borda);
     border-radius: 8px;
     padding: 10px 14px;
   }
   article:hover {
-    border-color: #d9a066;
+    border-color: var(--destaque);
   }
   article a {
     flex: 1;
@@ -455,10 +455,10 @@
     display: grid;
     place-items: center;
     overflow: hidden;
-    background: #1b1918;
-    border: 1px solid #3a3532;
+    background: var(--fundo);
+    border: 1px solid var(--borda);
     font: 600 1.4rem var(--titulo);
-    color: #9a8f85;
+    color: var(--apagado);
   }
   .retrato img {
     width: 100%;
@@ -469,31 +469,31 @@
     display: grid;
   }
   .texto small {
-    color: #9a8f85;
+    color: var(--apagado);
   }
   .excluir {
     background: none;
-    border: 1px solid #3a3532;
+    border: 1px solid var(--borda);
     border-radius: 4px;
     padding: 4px 12px;
-    color: #9a8f85;
+    color: var(--apagado);
   }
   .excluir:hover {
-    border-color: #e05d52;
-    color: #e05d52;
+    border-color: var(--perigo);
+    color: var(--perigo);
   }
   .banco {
     margin: 0 0 4px;
     font-size: 0.82rem;
   }
   .banco.erro {
-    color: #e05d52;
+    color: var(--perigo);
   }
   main > p {
-    color: #9a8f85;
+    color: var(--apagado);
   }
   .editar {
-    border-color: #d9a066 !important;
-    color: #d9a066 !important;
+    border-color: var(--destaque) !important;
+    color: var(--destaque) !important;
   }
 </style>

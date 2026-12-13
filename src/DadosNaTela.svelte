@@ -91,14 +91,14 @@
     padding: 3px 12px;
     border-radius: 999px;
     background: #1b1918e6;
-    border: 1px solid #3a3532;
-    color: #ece6df;
+    border: 1px solid var(--borda);
+    color: var(--texto);
     font: 0.9rem system-ui, sans-serif;
     white-space: nowrap;
   }
   .roxo .quem {
-    border-color: #9b5de5;
-    color: #cfa8ff;
+    border-color: var(--roxo);
+    color: var(--roxo-claro);
   }
   .lugar {
     position: absolute;
@@ -114,12 +114,12 @@
   }
   @keyframes brilho {
     to {
-      filter: drop-shadow(0 0 8px #d9a066) drop-shadow(0 0 3px #d9a066);
+      filter: drop-shadow(0 0 8px var(--destaque)) drop-shadow(0 0 3px var(--destaque));
     }
   }
   @keyframes brilho-roxo {
     to {
-      filter: drop-shadow(0 0 8px #9b5de5) drop-shadow(0 0 3px #cfa8ff);
+      filter: drop-shadow(0 0 8px var(--roxo)) drop-shadow(0 0 3px var(--roxo-claro));
     }
   }
   .dado {
@@ -166,7 +166,7 @@
     background: linear-gradient(145deg, #3a3f4e, #20232c);
   }
   .roxo .miolo {
-    background: linear-gradient(145deg, #6a35b0, #2e1650);
+    background: linear-gradient(145deg, var(--roxo-escuro), #2e1650);
   }
   .miolo img {
     width: calc(var(--s) * 0.42);

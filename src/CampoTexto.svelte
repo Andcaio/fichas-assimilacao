@@ -51,13 +51,13 @@
     width: 26px;
     height: 24px;
     padding: 0;
-    border: 1px solid #3a3532;
+    border: 1px solid var(--borda);
     border-radius: 4px;
-    background: #1f1c1b;
+    background: var(--fundo-2);
     cursor: pointer;
   }
   .figuras button:hover {
-    border-color: #d9a066;
+    border-color: var(--destaque);
   }
   .figuras img {
     width: 16px;
@@ -66,8 +66,8 @@
   .figuras :global(.previa) {
     margin-left: 6px;
     padding-left: 8px;
-    border-left: 1px solid #3a3532;
-    color: #9a8f85;
+    border-left: 1px solid var(--borda);
+    color: var(--apagado);
     font-size: 0.85rem;
   }
 </style>

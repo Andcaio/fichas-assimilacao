@@ -94,12 +94,6 @@
 <style>
   /* valores copiados do Painel.svelte para as duas telas da criação ficarem iguais */
   .painel {
-    --fundo: #1b1918;
-    --cartao: #262322;
-    --borda: #3a3532;
-    --texto: #ece6df;
-    --apagado: #9a8f85;
-    --destaque: #d9a066;
     color-scheme: dark;
     max-width: 1240px;
     margin: 0 auto;

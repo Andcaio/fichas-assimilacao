@@ -691,15 +691,6 @@
 
 <style>
   .painel {
-    --fundo: #1b1918;
-    --cartao: #262322;
-    --borda: #3a3532;
-    --texto: #ece6df;
-    --apagado: #9a8f85;
-    --destaque: #d9a066;
-    --roxo: #9b5de5; /* tudo que é Assimilação */
-    --roxo-escuro: #6a35b0;
-    --roxo-claro: #cfa8ff;
     color-scheme: dark; /* selects e campos nativos no tema escuro */
     max-width: 1240px;
     margin: 0 auto;
@@ -1073,7 +1064,7 @@
     margin-bottom: 12px;
   }
   .pressoes.perigo {
-    border-color: #e05d52;
+    border-color: var(--perigo);
   }
   .pressoes.perdido {
     background: #e05d5226;
@@ -1090,7 +1081,7 @@
     color: var(--texto);
   }
   .pressoes.perigo .pressoes-topo b {
-    color: #e05d52;
+    color: var(--perigo);
   }
   .barra {
     display: grid;
@@ -1104,7 +1095,7 @@
     background: var(--borda);
   }
   .barra i.on {
-    background: #e05d52;
+    background: var(--perigo);
   }
   .pressoes small {
     display: block;
@@ -1135,7 +1126,7 @@
   }
   .detalhes[aria-pressed='true'],
   .detalhes:hover {
-    background: #9b5de52b;
+    background: color-mix(in srgb, var(--roxo) 17%, transparent);
   }
   .siglas {
     margin: 0 0 10px;
@@ -1173,7 +1164,7 @@
     font-size: 0.88rem;
   }
   .alerta-pressao {
-    color: #e05d52;
+    color: var(--perigo);
     font-weight: 600;
   }
   .assim-corpo {
@@ -1282,7 +1273,7 @@
     color: var(--apagado);
   }
   .info.erro {
-    color: #e05d52;
+    color: var(--perigo);
     font-weight: 600;
   }
   .avisos {
@@ -1317,13 +1308,13 @@
     padding: 7px 10px;
     border-radius: 6px;
     border: 1px solid var(--destaque);
-    background: #d9a06626;
+    background: color-mix(in srgb, var(--destaque) 15%, transparent);
     color: var(--texto);
     font: 600 0.85rem system-ui, sans-serif;
   }
   .enviar.roxo button {
     border-color: var(--roxo);
-    background: #9b5de52b;
+    background: color-mix(in srgb, var(--roxo) 17%, transparent);
     color: var(--roxo-claro);
   }
   .enviar button:disabled {
@@ -1334,7 +1325,7 @@
     color: var(--apagado);
   }
   .enviar .falhou {
-    color: #e05d52;
+    color: var(--perigo);
   }
   .rolagem.reabrir {
     width: 52px;
@@ -1468,7 +1459,7 @@
   }
   .assimilada:not(:disabled):hover,
   .assimilada.ativa {
-    background: #9b5de52b;
+    background: color-mix(in srgb, var(--roxo) 17%, transparent);
     box-shadow: 0 0 12px #9b5de555;
   }
   .assimilada:disabled {
@@ -1494,7 +1485,7 @@
   }
   .dado.mantido {
     border-color: var(--destaque);
-    background: #d9a06633;
+    background: color-mix(in srgb, var(--destaque) 20%, transparent);
   }
   .sA {
     color: #e9c46a;
@@ -1503,7 +1494,7 @@
     color: #6fa8dc;
   }
   .sC {
-    color: #e05d52;
+    color: var(--perigo);
   }
   .icone {
     width: 1.1em;

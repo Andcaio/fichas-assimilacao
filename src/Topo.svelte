@@ -2,7 +2,7 @@
   import { nomeDe } from './banco.js'
 
   // barra do topo das telas iniciais; a ficha aberta tem a barra dela
-  let { rota = '', usuario = null, onsair } = $props()
+  let { rota = '', usuario = null, onsair, oncriar } = $props()
   const ABAS = [
     ['', 'Início'],
     ['fichas', 'Fichas'],
@@ -22,12 +22,13 @@
 
 <header>
   <nav>
-    <a class="marca" href="#/" title="Ir para o Início">Assimilação RPG</a>
+    <a class="marca" href="#/" title="Ir para o Início">Assimilação <small>fichas</small></a>
     <span class="abas">
       {#each abas as [caminho, nome]}
         <a href="#/{caminho}" aria-current={ativa === caminho ? 'page' : undefined}>{nome}</a>
       {/each}
     </span>
+    <button class="nova" onclick={oncriar} aria-label="Nova ficha" title="Nova ficha">+<span> Nova ficha</span></button>
     {#if usuario}
       <div class="conta" bind:this={menu}>
         <button
@@ -53,8 +54,24 @@
 
 <style>
   header {
-    background: #141211;
-    border-bottom: 1px solid #3a3532;
+    position: relative;
+    background: var(--topo);
+    border-bottom: 1px solid var(--borda);
+    margin-bottom: 8px;
+  }
+  /* veia de Assimilação que se espalha a partir da marca, ao longo da borda */
+  header::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -9px;
+    height: 16px;
+    pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='16'%3E%3Cg fill='none' stroke='%239b5de5' stroke-linecap='round'%3E%3Cpath d='M0 9C30 6 52 12 84 9S140 4 176 9 228 12 260 9' stroke-width='1.6'/%3E%3Cpath d='M84 9C92 4 100 3 108 1M176 9C184 13 190 14 198 15M40 8C44 12 50 13 56 14M226 10C232 6 238 4 246 3' stroke-width='.9'/%3E%3C/g%3E%3C/svg%3E") repeat-x;
+    filter: drop-shadow(0 0 3px var(--roxo));
+    mask-image: linear-gradient(to right, #000 0, #0009 220px, transparent 75%);
+    opacity: 0.8;
   }
   nav {
     max-width: 1240px;
@@ -66,42 +83,61 @@
     flex-wrap: wrap;
   }
   .marca {
-    font: 700 1.15rem var(--titulo);
-    color: #d9a066;
-    padding: 12px 0;
+    font: 800 1.6rem/1 var(--estencil);
+    letter-spacing: 0.03em;
+    color: var(--texto);
+    padding: 12px 0 10px;
     text-decoration: none;
+  }
+  .marca small {
+    font: 600 0.8rem var(--titulo);
+    letter-spacing: 0.04em;
+    color: var(--roxo-claro);
+    vertical-align: 0.35em;
+  }
+  .nova {
+    margin-left: auto;
+    background: var(--vermelho);
+    color: #fff;
+    border: 0;
+    border-radius: 4px;
+    padding: 7px 14px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .nova:hover {
+    filter: brightness(1.15);
   }
   .abas {
     display: flex;
     gap: 4px;
   }
   .abas a {
-    padding: 14px 12px 12px;
+    padding: 18px 12px 14px;
     border-bottom: 2px solid transparent;
-    color: #9a8f85;
+    color: var(--apagado);
     font-weight: 600;
     text-decoration: none;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    font-size: 0.82rem;
+    font-size: 0.88rem;
   }
   .abas a:hover {
-    color: #ece6df;
+    color: var(--texto);
   }
   .abas a[aria-current='page'] {
-    color: #d9a066;
-    border-bottom-color: #d9a066;
+    color: var(--destaque);
+    border-bottom-color: var(--destaque);
   }
   .conta {
     position: relative;
-    margin-left: auto;
   }
   .quem {
     background: none;
     border: 1px solid transparent;
     border-radius: 4px;
     padding: 5px 8px;
-    color: #9a8f85;
+    color: var(--apagado);
     font-size: 0.85rem;
     max-width: 22ch;
     overflow: hidden;
@@ -111,8 +147,8 @@
   .quem:hover,
   .quem[aria-expanded='true'],
   .quem.atual {
-    color: #d9a066;
-    border-color: #3a3532;
+    color: var(--destaque);
+    border-color: var(--borda);
   }
   .menu {
     position: absolute;
@@ -121,16 +157,16 @@
     z-index: 20;
     min-width: 200px;
     display: grid;
-    background: #262322;
-    border: 1px solid #3a3532;
+    background: var(--cartao);
+    border: 1px solid var(--borda);
     border-radius: 8px;
     padding: 6px;
     box-shadow: 0 8px 24px #000a;
   }
   .menu small {
     padding: 4px 10px 8px;
-    color: #9a8f85;
-    border-bottom: 1px solid #3a3532;
+    color: var(--apagado);
+    border-bottom: 1px solid var(--borda);
     margin-bottom: 4px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -142,18 +178,18 @@
     border-radius: 4px;
     padding: 8px 10px;
     text-align: left;
-    color: #ece6df;
+    color: var(--texto);
     font: inherit;
     font-size: 0.92rem;
     text-decoration: none;
   }
   .menu a:hover,
   .menu button:hover {
-    background: #1b1918;
-    color: #d9a066;
+    background: var(--fundo);
+    color: var(--destaque);
   }
   .menu .sair:hover {
-    color: #e05d52;
+    color: var(--perigo);
   }
   @media (max-width: 560px) {
     /* no celular o título sai para caber abas e nick */
@@ -174,6 +210,14 @@
     }
     .abas a {
       padding-inline: 8px;
+    }
+    /* no celular o botão fica só com o + */
+    .nova {
+      padding: 4px 12px;
+      font-size: 1.2rem;
+    }
+    .nova span {
+      display: none;
     }
   }
 </style>

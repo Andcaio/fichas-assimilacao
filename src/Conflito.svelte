@@ -479,7 +479,7 @@
     justify-content: space-between;
     align-items: center;
     padding: 8px 0;
-    background: var(--fundo, #1b1918);
+    background: var(--fundo, var(--fundo));
   }
   .abas-editor {
     display: flex;
@@ -492,26 +492,26 @@
     align-items: center;
     gap: 6px;
     padding: 5px 12px;
-    border: 1px solid #3a3532;
+    border: 1px solid var(--borda);
     border-radius: 999px;
     background: none;
-    color: #c9bfb5;
+    color: var(--texto-2);
     font: inherit;
     font-size: 0.9rem;
     cursor: pointer;
   }
   .abas-editor button:hover,
   .ajuda-botao:hover {
-    border-color: #d9a066;
+    border-color: var(--destaque);
   }
   .abas-editor button.atual {
-    background: #d9a066;
-    border-color: #d9a066;
-    color: #1b1918;
+    background: var(--destaque);
+    border-color: var(--destaque);
+    color: var(--fundo);
   }
   .ajuda-botao[aria-pressed='true'] {
-    border-color: #d9a066;
-    color: #d9a066;
+    border-color: var(--destaque);
+    color: var(--destaque);
   }
   .qtd {
     min-width: 1.4em;
@@ -528,18 +528,18 @@
     height: 1.3em;
     padding: 0 4px;
     border-radius: 999px;
-    background: #d9a066;
-    color: #1b1918;
+    background: var(--destaque);
+    color: var(--fundo);
     font-size: 0.72rem;
     font-weight: 700;
   }
   .alerta.erro {
-    background: #e05d52;
+    background: var(--perigo);
     color: #fff;
   }
   .atual .alerta:not(.erro) {
-    background: #1b1918;
-    color: #d9a066;
+    background: var(--fundo);
+    color: var(--destaque);
   }
   .cabeca-ajuda {
     display: flex;
@@ -566,11 +566,11 @@
     padding-left: 18px;
     display: grid;
     gap: 4px;
-    color: #c9bfb5;
+    color: var(--texto-2);
     font-size: 0.9rem;
   }
   .indicados b {
-    color: #d9a066;
+    color: var(--destaque);
   }
   .dica {
     font-size: 0.82rem;
@@ -578,21 +578,21 @@
   .grupo-liga {
     margin: 8px 0;
     padding: 8px 10px;
-    border-left: 2px solid #3a3532;
+    border-left: 2px solid var(--borda);
   }
   .grupo-liga h4 {
     margin: 0 0 4px;
     font-size: 0.72rem;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: #9a8f85;
+    color: var(--apagado);
   }
   .etapa {
     display: grid;
     gap: 4px;
     margin: 6px 0;
     padding: 6px 8px;
-    border: 1px dashed #3a3532;
+    border: 1px dashed var(--borda);
     border-radius: 6px;
   }
   .troca {
@@ -602,7 +602,7 @@
     text-transform: none;
     letter-spacing: 0;
     font-size: 0.85rem;
-    color: #c9bfb5;
+    color: var(--texto-2);
   }
   button.fora {
     padding: 0;
@@ -616,7 +616,7 @@
   }
   .ligacoes summary {
     cursor: pointer;
-    color: #9a8f85;
+    color: var(--apagado);
     font-size: 0.85rem;
   }
   .ligacoes[open] summary {
@@ -628,7 +628,7 @@
     align-items: center;
     gap: 6px;
     margin: 4px 0;
-    color: #c9bfb5;
+    color: var(--texto-2);
     font-size: 0.85rem;
     text-transform: none;
     letter-spacing: 0;
@@ -645,7 +645,7 @@
     height: 18px;
   }
   .voltar {
-    color: #ece6df;
+    color: var(--texto);
     font-weight: 600;
   }
   .topo-conflito {
@@ -661,7 +661,7 @@
     align-items: center;
   }
   .acoes-topo small {
-    color: #9a8f85;
+    color: var(--apagado);
   }
   .editor {
     display: grid;
@@ -680,18 +680,18 @@
     font: 600 1.4rem var(--titulo);
   }
   .total {
-    color: #9a8f85;
+    color: var(--apagado);
     font-size: 0.85rem;
   }
   .total b {
-    color: #d9a066;
+    color: var(--destaque);
     font-size: 1.2rem;
   }
   h3 {
     font-size: 0.75rem;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: #9a8f85;
+    color: var(--apagado);
     margin: 4px 0;
   }
   h3:empty {
@@ -723,10 +723,10 @@
     height: 18px;
   }
   .num small {
-    color: #9a8f85;
+    color: var(--apagado);
   }
   .valor {
-    color: #9a8f85;
+    color: var(--apagado);
     font-size: 0.8rem;
   }
   .nome {
@@ -738,14 +738,14 @@
   .ameaca {
     display: grid;
     gap: 6px;
-    border-top: 1px solid #3a3532;
+    border-top: 1px solid var(--borda);
     padding-top: 10px;
   }
   .ameaca {
-    border: 1px solid #3a3532;
+    border: 1px solid var(--borda);
     border-radius: 6px;
     padding: 10px;
-    background: #1f1c1b;
+    background: var(--fundo-2);
   }
   .ameaca .bloco {
     display: grid;
@@ -757,23 +757,23 @@
   .x {
     background: none;
     border: 0;
-    color: #9a8f85;
+    color: var(--apagado);
     font-size: 1.2rem;
     padding: 0 6px;
   }
   .x:hover {
-    color: #e05d52;
+    color: var(--perigo);
   }
   .mais {
     justify-self: start;
     background: none;
-    border: 1px dashed #3a3532;
+    border: 1px dashed var(--borda);
     border-radius: 4px;
-    color: #d9a066;
+    color: var(--destaque);
     padding: 5px 12px;
   }
   .mais:hover {
-    border-color: #d9a066;
+    border-color: var(--destaque);
   }
   .acoes {
     position: sticky;
@@ -783,14 +783,14 @@
     gap: 10px;
     align-items: center;
     padding: 10px 0;
-    background: #1b1918;
-    border-top: 1px solid #3a3532;
+    background: var(--fundo);
+    border-top: 1px solid var(--borda);
   }
   .pendente {
-    color: #d9a066;
+    color: var(--destaque);
   }
   .fora {
-    color: #e05d52;
+    color: var(--perigo);
   }
   .editor .atencao {
     border-color: #a8742f;
@@ -800,7 +800,7 @@
     padding: 6px 10px;
     border-radius: 4px;
     font-size: 0.88rem;
-    background: #d9a0661a;
+    background: color-mix(in srgb, var(--destaque) 10%, transparent);
     color: #e8c48f;
   }
   .problema.erro {
