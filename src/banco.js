@@ -70,13 +70,17 @@ export const rolagens = async (campanha) =>
   ok(await supabase.from('rolagens').select('*').eq('campanha', campanha).order('criada', { ascending: false }).limit(60)).reverse()
 export const enviarRolagem = async (campanha, personagem, nick, dados) =>
   ok(await supabase.from('rolagens').insert({ campanha, personagem, nick, dados }))
+// só o Assimilador consegue (regra no supabase.sql)
+export const limparChat = async (campanha) => ok(await supabase.from('rolagens').delete().eq('campanha', campanha))
 // avisa cada rolagem nova da campanha; devolve a função que para de ouvir.
 // aoLigar roda quando a escuta fica pronta (leva ~1 s depois de inscrever): o que chegou antes disso
 // só aparece recarregando a lista
-export function ouvirRolagens(campanha, fn, aoLigar = () => {}) {
+// aoApagar(id): o Supabase não filtra apagadas por campanha; chega só o id, quem ouve descarta o que não tem
+export function ouvirRolagens(campanha, fn, aoLigar = () => {}, aoApagar = () => {}) {
   const canal = supabase
     .channel(`rolagens-${campanha}-${crypto.randomUUID()}`) // nome único: o chat e os dados 3D ouvem a mesma campanha
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'rolagens', filter: `campanha=eq.${campanha}` }, (m) => fn(m.new))
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'rolagens' }, (m) => aoApagar(m.old?.id))
     .on('system', {}, (m) => m.extension === 'postgres_changes' && m.status === 'ok' && aoLigar())
     .subscribe()
   return () => supabase.removeChannel(canal)

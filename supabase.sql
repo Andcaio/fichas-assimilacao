@@ -154,7 +154,7 @@ create policy "so o assimilador" on public.npcs for all to authenticated
   using (public.eh_mestre(campanha)) with check (public.eh_mestre(campanha));
 
 -- ===== Chat de rolagens da campanha =====
--- Assimilador e jogadores da mesa leem e mandam rolagens; ninguém edita nem apaga (some com a campanha).
+-- Assimilador e jogadores da mesa leem e mandam rolagens; ninguém edita; só o Assimilador apaga (limpar o chat).
 create table if not exists public.rolagens (
   id bigint generated always as identity primary key,
   campanha uuid not null references public.campanhas (id) on delete cascade,
@@ -174,6 +174,10 @@ create policy "mesa le" on public.rolagens for select to authenticated
   using (public.eh_mestre(campanha) or public.eh_jogador(campanha));
 create policy "mesa rola" on public.rolagens for insert to authenticated
   with check (autor = auth.uid() and (public.eh_mestre(campanha) or public.eh_jogador(campanha)));
+grant delete on public.rolagens to authenticated;
+drop policy if exists "mestre limpa" on public.rolagens;
+create policy "mestre limpa" on public.rolagens for delete to authenticated
+  using (public.eh_mestre(campanha));
 -- tempo real: a mesa recebe cada rolagem nova na hora (o Supabase aplica as regras acima a quem escuta)
 do $$ begin
   alter publication supabase_realtime add table public.rolagens;

@@ -7,7 +7,8 @@
   import Inicio from './Inicio.svelte'
   import ChatMesa from './ChatMesa.svelte'
   import DadosNaTela from './DadosNaTela.svelte'
-  import { ligarMesa, daMesa, prefs, alternarVer } from './tela.svelte.js'
+  import { ligarMesa, daMesa } from './tela.svelte.js'
+  import OpcoesDados from './OpcoesDados.svelte'
   import { lembrar } from './recentes.js'
   import { novaFicha, atualizar, encerrarCriacao, INSTINTOS } from './regras.js'
   import { temBanco, baixar, enviar, apagar, paraBanco, mesclar, campanhas, enviarRolagem, nomeDe, traduzir, canalDados } from './banco.js'
@@ -243,7 +244,7 @@
         {/if}
         <button class="voltar" onclick={() => (chatAberto = !chatAberto)} aria-pressed={chatAberto}>Chat de rolagens</button>
       {/if}
-      <button class="voltar" onclick={alternarVer} aria-pressed={prefs.ver} title="Mostrar ou não os dados 3D na sua tela">Dados 3D: {prefs.ver ? 'ligados' : 'desligados'}</button>
+      <OpcoesDados />
     </span>
     {#if fichas[aberta].nova && !fichas[aberta].escrita}
       <span class="acoes">

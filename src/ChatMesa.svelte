@@ -2,9 +2,12 @@
   import { tick } from 'svelte'
   import * as banco from './banco.js'
   import { contar } from './conflito.js'
+  import { rolarConflito } from './regras.js'
+  import { mostrar } from './tela.svelte.js'
 
   // Chat de rolagens da campanha, num painel à direita. campanha = { id, nome }
-  let { campanha, onfechar } = $props()
+  // mestre: pode rolar direto daqui e limpar o chat; nick = nome de quem está usando
+  let { campanha, onfechar, mestre = false, nick = '' } = $props()
   const NOME = { A: ['Sucesso', 'Sucessos'], B: ['Adaptação', 'Adaptações'], C: ['Pressão', 'Pressões'] }
   const ICONE = { A: 'sucesso', B: 'adaptacao', C: 'pressao' }
 
@@ -24,7 +27,12 @@
         (l) => (msgs = juntar(l, msgs ?? [])),
         (e) => (erro = banco.traduzir(e))
       )
-    const parar = banco.ouvirRolagens(id, (r) => (msgs = juntar(msgs ?? [], [r])), carregar)
+    const parar = banco.ouvirRolagens(
+      id,
+      (r) => (msgs = juntar(msgs ?? [], [r])),
+      carregar,
+      (apagada) => msgs && (msgs = msgs.filter((m) => m.id !== apagada))
+    )
     carregar()
     return parar
   })
@@ -38,6 +46,41 @@
     document.documentElement.classList.add('com-chat')
     return () => document.documentElement.classList.remove('com-chat')
   })
+
+  // rolagem do Assimilador: escolhe quantos dados de cada; todos contam
+  let qtd = $state({ d6: 0, d10: 0, d12: 0 })
+  let uso = $state('')
+  let ocupado = $state(false)
+  const total = $derived(qtd.d6 + qtd.d10 + qtd.d12)
+  async function rolarAqui() {
+    if (!total || ocupado) return
+    ocupado = true
+    erro = ''
+    const dados = rolarConflito(qtd.d6, qtd.d10, qtd.d12)
+    mostrar(dados, { quem: 'Assimilador' })
+    try {
+      await banco.enviarRolagem(campanha.id, 'Assimilador', nick, {
+        tipo: 'mestre',
+        uso: uso.trim() || 'Rolagem do Assimilador',
+        dados: dados.map(({ dado, simbolos, face }) => ({ dado, simbolos, face })),
+        mantidos: dados.map((_, i) => i)
+      })
+      uso = ''
+    } catch (e) {
+      erro = banco.traduzir(e)
+    }
+    ocupado = false
+  }
+  async function limpar() {
+    if (!confirm(`Apagar todas as rolagens do chat de ${campanha.nome}? Some para todos da mesa e não dá para desfazer.`)) return
+    erro = ''
+    try {
+      await banco.limparChat(campanha.id)
+      msgs = []
+    } catch (e) {
+      erro = banco.traduzir(e)
+    }
+  }
 
   const hora = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
   const quantos = (dados) => {
@@ -57,6 +100,7 @@
       <small>Chat de rolagens</small>
       <strong>{campanha.nome}</strong>
     </div>
+    {#if mestre && msgs?.length}<button class="perigo limpar" onclick={limpar} title="Apagar todas as rolagens deste chat">Limpar</button>{/if}
     <button class="fechar" onclick={onfechar} aria-label="Fechar o chat de rolagens" title="Fechar">×</button>
   </header>
 
@@ -72,7 +116,7 @@
             {#if d.tipo === 'assimilada'}<span class="tag">Assimilada</span>{:else if d.tipo === 'teste'}<span class="tag">Teste de Assimilação</span>{/if}
             {d.uso}
           </p>
-          <p class="qtd">{quantos(d.dados)} · {d.tipo === 'teste' ? 'todos contam' : `manteve ${d.mantidos.length}`}</p>
+          <p class="qtd">{quantos(d.dados)} · {d.tipo === 'teste' || d.tipo === 'mestre' ? 'todos contam' : `manteve ${d.mantidos.length}`}</p>
           <div class="dados">
             {#each d.dados as dado, i}
               {@const mantido = d.mantidos.includes(i)}
@@ -89,6 +133,19 @@
       {/each}
     {/if}
   </div>
+  {#if msgs !== null && erro}<p class="erro" role="alert">{erro}</p>{/if}
+
+  {#if mestre}
+    <form class="rolar" onsubmit={(e) => (e.preventDefault(), rolarAqui())}>
+      <div class="qtds">
+        {#each ['d6', 'd10', 'd12'] as t}
+          <label>{t} <input type="number" min="0" max="20" bind:value={qtd[t]} onfocus={(e) => e.currentTarget.select()} /></label>
+        {/each}
+      </div>
+      <input class="uso-campo" maxlength="120" bind:value={uso} placeholder="O que é a rolagem (opcional)" aria-label="O que é a rolagem" />
+      <button class="principal rolar-botao" disabled={!total || ocupado}>{ocupado ? 'Enviando…' : `Rolar ${total || ''} e enviar`}</button>
+    </form>
+  {/if}
 </aside>
 
 <style>
@@ -134,6 +191,65 @@
   }
   .fechar:hover {
     color: var(--texto);
+  }
+  .limpar {
+    margin-left: auto;
+    background: none;
+    border: 1px solid var(--borda);
+    border-radius: 6px;
+    color: var(--apagado);
+    font-size: 0.8rem;
+    padding: 3px 8px;
+  }
+  .limpar:hover {
+    border-color: var(--perigo);
+    color: var(--perigo);
+  }
+  .erro {
+    margin: 0;
+    padding: 6px 12px;
+    color: var(--perigo);
+    font-size: 0.85rem;
+  }
+  .rolar {
+    display: grid;
+    gap: 6px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--borda);
+  }
+  .qtds {
+    display: flex;
+    gap: 8px;
+  }
+  .qtds label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.85rem;
+    color: var(--apagado);
+  }
+  .qtds input {
+    width: 48px;
+  }
+  .rolar input {
+    box-sizing: border-box;
+    padding: 4px 6px;
+    border: 1px solid var(--borda);
+    border-radius: 5px;
+    background: var(--fundo);
+    color: var(--texto);
+    font: inherit;
+    font-size: 0.9rem;
+  }
+  .rolar-botao {
+    padding: 7px 12px;
+    border: 0;
+    background: var(--vermelho);
+    color: #fff;
+    font-weight: 600;
+  }
+  .rolar-botao:disabled {
+    opacity: 0.5;
   }
   .lista {
     flex: 1;
