@@ -269,7 +269,7 @@
 {/snippet}
 
 <div class="topo-conflito">
-  <a class="voltar" href={voltar}>← Conflitos de {campanha.nome}</a>
+  <a class="ir campanha" href={voltar}><span class="seta" aria-hidden="true">←</span> Conflitos de {campanha.nome}</a>
   {#if c && modo === 'jogo'}
     <span class="acoes-topo">
       <small>{salvando ? 'Salvando…' : mudou ? 'Salvando em instantes…' : '✓ Salvo'}</small>
@@ -643,10 +643,6 @@
   .icone-liga {
     width: 18px;
     height: 18px;
-  }
-  .voltar {
-    color: var(--texto);
-    font-weight: 600;
   }
   .topo-conflito {
     display: flex;

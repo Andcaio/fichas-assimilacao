@@ -28,7 +28,7 @@
         <a href="#/{caminho}" aria-current={ativa === caminho ? 'page' : undefined}>{nome}</a>
       {/each}
     </span>
-    <button class="nova" onclick={oncriar} aria-label="Nova ficha" title="Nova ficha">+<span> Nova ficha</span></button>
+    <button class="nova" onclick={oncriar} aria-label="Nova ficha" title="Nova ficha">+ <span>Nova ficha</span></button>
     {#if usuario}
       <div class="conta" bind:this={menu}>
         <button

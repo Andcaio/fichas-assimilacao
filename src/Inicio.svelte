@@ -49,7 +49,7 @@
 
   <div class="grade" class:solo={!usuario}>
     <section>
-      <header><h2>Fichas recentes</h2><a href="#/fichas">Todas →</a></header>
+      <header><h2>Fichas recentes</h2><a class="ir pequeno" href="#/fichas">Ver todas <span class="seta" aria-hidden="true">→</span></a></header>
       {#each minhasFichas as f (f.id)}
         <a class="item" href="#/{f.id}">
           <span class="retrato">{#if f.foto}<img src={f.foto} alt="" />{:else}{(f.nome || '?').trim()[0]}{/if}</span>
@@ -66,12 +66,12 @@
 
     {#if usuario}
       <section>
-        <header><h2>Assimilando</h2><a href="#/campanhas">Todas →</a></header>
+        <header><h2>Assimilando</h2><a class="ir pequeno campanha" href="#/campanhas">Ver todas <span class="seta" aria-hidden="true">→</span></a></header>
         {#each mestrando as c (c.id)}{@render campanha(c)}{:else}{@render vazioCampanhas('Você não é Assimilador de nenhuma campanha.')}{/each}
       </section>
 
       <section>
-        <header><h2>Participando</h2><a href="#/campanhas">Todas →</a></header>
+        <header><h2>Participando</h2><a class="ir pequeno" href="#/campanhas">Ver todas <span class="seta" aria-hidden="true">→</span></a></header>
         {#each jogando as c (c.id)}{@render campanha(c)}{:else}{@render vazioCampanhas('Entre numa campanha com o código do Assimilador.')}{/each}
       </section>
     {/if}
@@ -155,13 +155,6 @@
   }
   h2 {
     font-size: 1.3rem;
-    color: var(--destaque);
-  }
-  header a {
-    font-size: 0.82rem;
-    color: var(--apagado);
-  }
-  header a:hover {
     color: var(--destaque);
   }
   .item {

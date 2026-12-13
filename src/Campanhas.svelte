@@ -101,7 +101,7 @@
 
 {#snippet abas()}
   <nav class="abas">
-    <a class="voltar" href="#/campanhas">← Campanhas</a>
+    <a class="ir" href="#/campanhas"><span class="seta" aria-hidden="true">←</span> Campanhas</a>
     <span class="lista-abas" aria-label="Partes da campanha">
       <!-- Conflitos e NPCs só para o Assimilador; Anotações para todos (cada um vê só as suas) -->
       {#each souMestre ? [['', 'Campanha'], ['conflitos', 'Conflitos'], ['npcs', 'NPCs'], ['anotacoes', 'Anotações']] : [['', 'Campanha'], ['anotacoes', 'Anotações']] as [s, rotulo]}
@@ -128,7 +128,7 @@
 {#if fichaVista}
   <!-- ficha de um jogador, só para ler -->
   <nav class="barra">
-    <span><a href="#/campanhas/{partes[1]}">← {aberta?.nome ?? 'Campanha'}</a>
+    <span><a class="ir campanha" href="#/campanhas/{partes[1]}"><span class="seta" aria-hidden="true">←</span> {aberta?.nome ?? 'Campanha'}</a>
       {#if aberta}· <button class="chat-botao" class:atual={chatAberto} aria-pressed={chatAberto} onclick={() => (chatAberto = !chatAberto)}>Chat de rolagens</button> {@render dados3d()}{/if}</span>
     <small>Ficha de {donoVista} · só leitura: o que mudar aqui não é salvo</small>
   </nav>
@@ -160,7 +160,7 @@
         <p class="fraco">Esta parte é só do Assimilador da campanha.</p>
       {/if}
     {:else}
-      <a class="voltar" href="#/campanhas">← Campanhas</a>
+      <a class="ir" href="#/campanhas"><span class="seta" aria-hidden="true">←</span> Campanhas</a>
       <p class="fraco">{carregando ? 'Carregando…' : 'Campanha não encontrada (ou você não faz parte dela).'}</p>
       {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
     {/if}
@@ -300,11 +300,6 @@
     color: var(--fundo);
     font-weight: 600;
   }
-  .voltar,
-  .barra a {
-    color: var(--texto);
-    font-weight: 600;
-  }
   .barra {
     max-width: 1240px;
     margin: 0 auto;
@@ -313,7 +308,7 @@
     flex-wrap: wrap;
     gap: 8px 16px;
     justify-content: space-between;
-    align-items: baseline;
+    align-items: center;
   }
   .barra small {
     color: var(--destaque);

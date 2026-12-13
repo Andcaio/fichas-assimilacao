@@ -80,7 +80,7 @@
 <svelte:window onbeforeunload={(e) => mudou && e.preventDefault()} />
 
 <nav class="barra">
-  <a href={voltar}>← NPCs de {campanha.nome}</a>
+  <a class="ir campanha" href={voltar}><span class="seta" aria-hidden="true">←</span> NPCs de {campanha.nome}</a>
   {#if f}
     <span class="acoes botoes">
       {#if editando}
@@ -115,10 +115,6 @@
     gap: 8px 16px;
     justify-content: space-between;
     align-items: center;
-  }
-  .barra a {
-    color: var(--texto);
-    font-weight: 600;
   }
   .acoes {
     display: flex;

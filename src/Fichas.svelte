@@ -233,9 +233,9 @@
   <Topo rota="fichas" {usuario} {onsair} oncriar={criar} />
   <nav>
     <span class="acoes">
-      <a href="#/fichas">← Todas as fichas</a>
+      <a class="ir" href="#/fichas"><span class="seta" aria-hidden="true">←</span> Todas as fichas</a>
       {#if mesa}
-        <a href="#/campanhas/{mesa.id}">← {mesa.nome}</a>
+        <a class="ir campanha" href="#/campanhas/{mesa.id}"><span class="seta" aria-hidden="true">←</span> {mesa.nome}</a>
         {#if mesas.length > 1}
           <select class="mesa" bind:value={mesaId} aria-label="Campanha do chat">
             {#each mesas as c (c.id)}<option value={c.id}>{c.nome}</option>{/each}
@@ -328,15 +328,12 @@
     flex-wrap: wrap;
     gap: 8px 16px;
     justify-content: space-between;
-    align-items: baseline;
-  }
-  nav a {
-    font-weight: 600;
+    align-items: center;
   }
   .acoes {
     display: flex;
     gap: 10px;
-    align-items: baseline;
+    align-items: center;
   }
   .salvar,
   .editar {
@@ -354,7 +351,7 @@
     border: 1px solid var(--vermelho);
     color: var(--vermelho);
   }
-  nav :is(a, small) {
+  nav small {
     color: var(--texto);
   }
   .voltar {
