@@ -130,10 +130,6 @@
     .grade {
       grid-template-columns: minmax(0, 1fr);
     }
-    /* uma caixa embaixo da outra: cada uma só do tamanho do conteúdo */
-    section {
-      min-height: 0;
-    }
   }
   /* celular: 2 por bloco, para caber na tela sem rolar */
   @media (max-width: 560px) {
@@ -150,7 +146,6 @@
     display: grid;
     gap: 6px;
     align-content: start;
-    min-height: 260px;
   }
   header {
     display: flex;
@@ -169,13 +164,17 @@
     align-items: center;
     gap: 10px;
     padding: 6px 8px;
-    border: 1px solid transparent;
+    /* cada item com a própria borda, para ficar claro que dá para clicar */
+    border: 1px solid color-mix(in srgb, var(--texto) 22%, transparent);
     border-radius: 6px;
+    background: color-mix(in srgb, var(--fundo) 45%, transparent);
     color: inherit;
     text-decoration: none;
+    transition: box-shadow 0.15s, border-color 0.15s;
   }
-  .item:hover {
-    border-color: var(--destaque);
+  .item:is(:hover, :focus-visible) {
+    border-color: var(--roxo);
+    box-shadow: var(--brilho-roxo);
     background: var(--fundo-2);
   }
   .retrato {

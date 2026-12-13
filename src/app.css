@@ -19,6 +19,8 @@
   --roxo: #9b5de5;
   --roxo-escuro: #6a35b0;
   --roxo-claro: #cfa8ff;
+  /* brilho de hover dos botões: contorno roxo + aura */
+  --brilho-roxo: 0 0 0 1px var(--roxo), 0 0 16px color-mix(in srgb, var(--roxo) 70%, transparent);
   --titulo: 'Barlow Condensed', Bahnschrift, 'Arial Narrow', sans-serif;
   --estencil: 'Big Shoulders Stencil', 'Barlow Condensed', Impact, sans-serif;
   font-family: Barlow, system-ui, 'Segoe UI', sans-serif;
@@ -230,27 +232,22 @@ a.ir.pequeno {
   }
 }
 
-/* botões de ação do site: placa de metal pintada, com dois cantos cortados em diagonal.
-   :root na frente para ganhar dos estilos dos componentes; cores e estados continuam neles.
-   shortcut: navegador sem corner-shape mostra os cantos arredondados em vez de cortados */
-:root :is(button, a):is(.principal, .secundario, .perigo, .voltar, .chat-botao, .salvar, .editar, .nova, .nao, .excluir, .continuar, .cancelar, .enviar) {
-  border-radius: 9px 0;
-  corner-shape: bevel;
-  font-family: var(--titulo);
-  font-size: 1.05em;
-  letter-spacing: 0.03em;
+/* botões de ação do site: pílula, como as abas da campanha.
+   :root na frente para ganhar dos estilos dos componentes; cores e estados continuam neles. */
+:root :is(button, a):is(.principal, .secundario, .perigo, .voltar, .salvar, .editar, .nova, .nao, .excluir, .continuar, .cancelar, .enviar) {
+  border-radius: 999px;
   text-decoration: none;
   transition: box-shadow 0.15s, filter 0.15s;
 }
-:root :is(button, a):is(.principal, .secundario, .perigo, .voltar, .chat-botao, .salvar, .editar, .nova, .nao, .excluir, .continuar, .cancelar, .enviar):is(:hover, :focus-visible):not(:disabled) {
-  box-shadow: 0 0 10px color-mix(in srgb, var(--roxo) 45%, transparent);
-  filter: brightness(1.12);
+:root :is(button, a):is(.principal, .secundario, .perigo, .voltar, .salvar, .editar, .nova, .nao, .excluir, .continuar, .cancelar, .enviar):is(:hover, :focus-visible):not(:disabled) {
+  box-shadow: var(--brilho-roxo);
+  filter: brightness(1.15);
 }
-:root :is(button, a):is(.principal, .secundario, .perigo, .voltar, .chat-botao, .salvar, .editar, .nova, .nao, .excluir, .continuar, .cancelar, .enviar):active:not(:disabled) {
+:root :is(button, a):is(.principal, .secundario, .perigo, .voltar, .salvar, .editar, .nova, .nao, .excluir, .continuar, .cancelar, .enviar):active:not(:disabled) {
   translate: 0 1px;
 }
 @media (prefers-reduced-motion: reduce) {
-  :root :is(button, a):is(.principal, .secundario, .perigo, .voltar, .chat-botao, .salvar, .editar, .nova, .nao, .excluir, .continuar, .cancelar, .enviar) {
+  :root :is(button, a):is(.principal, .secundario, .perigo, .voltar, .salvar, .editar, .nova, .nao, .excluir, .continuar, .cancelar, .enviar) {
     transition: none;
   }
 }

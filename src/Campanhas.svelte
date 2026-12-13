@@ -268,8 +268,15 @@
     color: var(--texto-2);
     text-decoration: none;
   }
-  .lista-abas a:hover {
-    border-color: var(--destaque);
+  /* abas em pílula (não placa): no hover, o mesmo brilho roxo dos botões */
+  .lista-abas a,
+  .chat-botao {
+    transition: box-shadow 0.15s, border-color 0.15s;
+  }
+  .lista-abas a:hover,
+  .chat-botao:hover {
+    border-color: var(--roxo);
+    box-shadow: var(--brilho-roxo);
   }
   .chat-botao {
     padding: 5px 14px;
@@ -278,9 +285,6 @@
     background: none;
     color: var(--texto-2);
     font: inherit;
-  }
-  .chat-botao:hover {
-    border-color: var(--destaque);
   }
   .chat-botao.atual {
     border-color: var(--destaque);
