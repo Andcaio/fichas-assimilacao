@@ -232,10 +232,15 @@ a.ir.pequeno {
   }
 }
 
-/* botões de ação do site: pílula, como as abas da campanha.
-   :root na frente para ganhar dos estilos dos componentes; cores e estados continuam neles. */
+/* botões de ação do site: placa de metal pintada, com dois cantos cortados em diagonal.
+   :root na frente para ganhar dos estilos dos componentes; cores e estados continuam neles.
+   shortcut: navegador sem corner-shape mostra os cantos arredondados em vez de cortados */
 :root :is(button, a):is(.principal, .secundario, .perigo, .voltar, .salvar, .editar, .nova, .nao, .excluir, .continuar, .cancelar, .enviar) {
-  border-radius: 999px;
+  border-radius: 9px 0;
+  corner-shape: bevel;
+  font-family: var(--titulo);
+  font-size: 1.05em;
+  letter-spacing: 0.03em;
   text-decoration: none;
   transition: box-shadow 0.15s, filter 0.15s;
 }

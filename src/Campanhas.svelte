@@ -264,11 +264,15 @@
   .lista-abas a {
     padding: 5px 14px;
     border: 1px solid var(--borda);
-    border-radius: 999px;
+    border-radius: 9px 0;
+    corner-shape: bevel; /* placa, igual aos outros botões (app.css) */
+    font-family: var(--titulo);
+    font-size: 1.05em;
+    letter-spacing: 0.03em;
     color: var(--texto-2);
     text-decoration: none;
   }
-  /* abas em pílula (não placa): no hover, o mesmo brilho roxo dos botões */
+  /* abas em placa, como os outros botões: no hover, o mesmo brilho roxo */
   .lista-abas a,
   .chat-botao {
     transition: box-shadow 0.15s, border-color 0.15s;
@@ -281,10 +285,13 @@
   .chat-botao {
     padding: 5px 14px;
     border: 1px solid var(--borda);
-    border-radius: 999px;
+    border-radius: 9px 0;
+    corner-shape: bevel; /* placa, igual aos outros botões (app.css) */
+    font-family: var(--titulo);
+    font-size: 1.05em;
+    letter-spacing: 0.03em;
     background: none;
     color: var(--texto-2);
-    font: inherit;
   }
   .chat-botao.atual {
     border-color: var(--destaque);
