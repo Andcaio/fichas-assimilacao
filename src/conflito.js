@@ -1,7 +1,9 @@
 // Partitura do Conflito (Capítulo 6 do livro): objetivos dos Infectados, ativações do Conflito,
 // Ameaças com dados e ativações próprios, e condicionantes da cena.
 
-export const novoObjetivo = () => ({ id: crypto.randomUUID(), nome: '', sucessos: 0, porInfectado: 0, efeito: '' })
+export const novoObjetivo = () => ({ id: crypto.randomUUID(), nome: '', sucessos: 0, porInfectado: 0, efeito: '', aoConcluir: [] })
+// efeito de um objetivo concluído numa ativação ou condicionante (alvo = id): desativa | ativa
+export const novoAoConcluir = () => ({ alvo: '', acao: 'desativa' })
 // custo em símbolos: A = Sucesso, B = Adaptação, C = Pressão (as mesmas letras da rolagem)
 // depois = id da ativação que precisa ter disparado antes desta poder ser usada;
 // acumula = ao disparar, põe n pontos do tipo k na ativação alvo (ex.: "acumule +2 Pressões em Percebidos!");
@@ -120,7 +122,10 @@ export function completar(c) {
       at.objetivo = { ...semObjetivo(), ...at.objetivo }
       at.etapas = (at.etapas ?? []).map((e) => ({ ...novaEtapa(), ...e, objetivo: { ...semObjetivo(), ...e.objetivo }, acumula: { ...semAcumulo(), ...e.acumula } }))
     }
-  for (const ob of [...c.principais, ...c.secundarios]) ob.id ||= crypto.randomUUID()
+  for (const ob of [...c.principais, ...c.secundarios]) {
+    ob.id ||= crypto.randomUUID()
+    ob.aoConcluir ??= []
+  }
   for (const co of c.condicionantes) {
     co.id ||= crypto.randomUUID()
     co.ligada ??= ''
@@ -135,8 +140,34 @@ export const todasAtivacoes = (c) => [c, ...c.ameacas].flatMap((el) => el.ativac
 export const acharAtivacao = (c, id) => (id ? todasAtivacoes(c).find((x) => x.at.id === id)?.at : undefined)
 const disparou = (c, id, vezes = 1) => (acharAtivacao(c, id)?.disparos || 0) >= Math.max(1, vezes || 1)
 // ligação para uma ativação que foi apagada não trava nada
-export const liberada = (c, at) => !acharAtivacao(c, at.depois) || disparou(c, at.depois, at.depoisVezes)
+// objetivo concluído (o modo de jogo marca ob.concluido pelos Infectados na cena) que mexe neste id:
+// { acao, ob } ou null. Desativar ganha de ativar.
+export function porObjetivo(c, id) {
+  let achou = null
+  for (const ob of [...c.principais, ...c.secundarios]) {
+    if (!ob.concluido) continue
+    for (const e of ob.aoConcluir ?? [])
+      if (e.alvo === id) {
+        if (e.acao === 'desativa') return { acao: 'desativa', ob }
+        achou ??= { acao: 'ativa', ob }
+      }
+  }
+  return achou
+}
+export const concluido = (ob, n) => {
+  const total = custoObjetivo(ob, n)
+  return total > 0 && (ob.progresso || 0) >= total
+}
+// ativa = passa por cima da trava; desativa = não pode ser ativada
+export const liberada = (c, at) => {
+  const o = porObjetivo(c, at.id)
+  if (o) return o.acao === 'ativa'
+  return !acharAtivacao(c, at.depois) || disparou(c, at.depois, at.depoisVezes)
+}
+// ativa = passa a valer; desativa = encerra
 export const vale = (c, co) => {
+  const o = porObjetivo(c, co.id)
+  if (o) return o.acao === 'ativa'
   if (!acharAtivacao(c, co.ligada)) return true
   const foi = disparou(c, co.ligada, co.vezes)
   return co.modo === 'desde' ? foi : !foi
@@ -223,6 +254,7 @@ export function zerar(c) {
   for (const ob of [...c.principais, ...c.secundarios]) {
     ob.progresso = 0
     ob.extra = 0
+    ob.concluido = false
   }
   for (const am of c.ameacas) am.neutralizado = 0
   for (const el of [c, ...c.ameacas]) {

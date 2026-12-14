@@ -322,3 +322,30 @@ test('Pressões dos Infectados: conta só os dados mantidos e cada rolagem do ch
   zerar(c)
   assert.deepEqual(c.pressoesUsadas, [])
 })
+
+import { porObjetivo, concluido, novoAoConcluir, novoObjetivo } from './conflito.js'
+
+test('objetivo concluído desativa ou ativa ativações e condicionantes', () => {
+  const { c, perc, restrita: tiro } = patrulha()
+  const sec = { ...novoObjetivo(), nome: 'Cortar a luz', sucessos: 3 }
+  c.secundarios = [sec]
+  const co = { ...novaCondicionante(), nome: 'Holofotes' }
+  c.condicionantes = [co]
+  sec.aoConcluir = [{ ...novoAoConcluir(), alvo: perc.id }, { alvo: co.id, acao: 'desativa' }, { alvo: tiro.id, acao: 'ativa' }]
+  assert.ok(liberada(c, perc) && vale(c, co) && !liberada(c, tiro), 'antes de concluir: como sempre')
+  sec.progresso = 3
+  assert.ok(concluido(sec, 1))
+  sec.concluido = concluido(sec, 1)
+  assert.equal(porObjetivo(c, perc.id).ob, sec)
+  assert.ok(!liberada(c, perc), 'Percebidos desativada')
+  assert.ok(!vale(c, co), 'Holofotes encerrada')
+  assert.ok(liberada(c, tiro), 'Tiroteio liberado mesmo com a trava')
+  perc.investido = { A: 0, B: 0, C: perc.C }
+  assert.equal(disparar(c, perc), false, 'desativada não dispara')
+  // desativar ganha de ativar
+  sec.aoConcluir.push({ alvo: tiro.id, acao: 'desativa' })
+  assert.ok(!liberada(c, tiro))
+  zerar(c)
+  assert.ok(liberada(c, perc) && vale(c, co))
+  assert.equal(concluido({ sucessos: 0, porInfectado: 0, progresso: 0 }, 1), false, 'objetivo sem custo não conclui sozinho')
+})

@@ -3,7 +3,7 @@
   import * as banco from './banco.js'
   import ConflitoJogo from './ConflitoJogo.svelte'
   import CampoTexto from './CampoTexto.svelte'
-  import { completar, todasAtivacoes, novaEtapa, novoConflito, novoObjetivo, novaAtivacao, novaAmeaca, novaCondicionante, valorDados, valorTotal, balanceamento, NIVEIS } from './conflito.js'
+  import { completar, todasAtivacoes, novaEtapa, novoConflito, novoObjetivo, novaAtivacao, novaAmeaca, novaCondicionante, valorDados, valorTotal, balanceamento, NIVEIS, novoAoConcluir } from './conflito.js'
 
   // Conflito salvo abre no modo de ativação; Editar conflito abre a partitura para mudar.
   // Só o Assimilador chega aqui (o banco também só entrega a ele). id = 'novo' ou o id salvo
@@ -42,6 +42,13 @@
   const ABAS = [['cena', 'Cena'], ['objetivos', 'Objetivos'], ['ativacoes', 'Ativações'], ['ameacas', 'Ameaças'], ['condicionantes', 'Condicionantes'], ['notas', 'Anotações']]
   let aba = $state('cena')
   let ajuda = $state(false)
+  // avisos de pontos fora do balanceamento (marcas nas abas e no rodapé): dá para desligar; fica salvo neste navegador
+  const CHAVE_AVISOS = 'fichas-assimilacao:avisos-balanceamento'
+  let avisos = $state(localStorage.getItem(CHAVE_AVISOS) !== 'desligados')
+  const mudarAvisos = (v) => {
+    avisos = v
+    localStorage.setItem(CHAVE_AVISOS, v ? 'ligados' : 'desligados')
+  }
   let campoNome = $state()
   const abaDo = (alvo) => (alvo === 'dados' ? 'cena' : alvo.startsWith('princip') ? 'objetivos' : alvo === 'ativacoes' ? 'ativacoes' : 'ameacas')
   const contagem = $derived(
@@ -262,6 +269,33 @@
         </div>
         <CampoTexto rows={2} placeholder="O que acontece ao concluir" bind:value={ob.efeito} />
         {#if alvo}{@render marca(`principal-${i}`)}{/if}
+        {#if lista === c.secundarios}
+          <!-- ao concluir, mexe em ativações e condicionantes -->
+          {#each ob.aoConcluir as e, j}
+            <div class="liga">
+              Ao concluir,
+              <select class="campo" bind:value={e.acao} aria-label="O que faz ao concluir">
+                <option value="desativa">desativa</option>
+                <option value="ativa">ativa / libera</option>
+              </select>
+              <select class="campo" bind:value={e.alvo} aria-label="Em qual ativação ou condicionante">
+                <option value="">escolha…</option>
+                <optgroup label="Ativações">
+                  {#each todasAtivacoes(c) as { at: o, quem }}<option value={o.id}>{o.nome || 'Ativação sem nome'} ({quem})</option>{/each}
+                </optgroup>
+                {#if c.condicionantes.length}
+                  <optgroup label="Condicionantes">
+                    {#each c.condicionantes as co}<option value={co.id}>{co.nome || 'Condicionante sem nome'}</option>{/each}
+                  </optgroup>
+                {/if}
+                {#if e.alvo && !todasAtivacoes(c).some((x) => x.at.id === e.alvo) && !c.condicionantes.some((co) => co.id === e.alvo)}<option value={e.alvo}>(apagado)</option>{/if}
+              </select>
+              <button type="button" class="x" aria-label="Remover efeito ao concluir" onclick={() => tirar(ob.aoConcluir, j)}>×</button>
+            </div>
+          {/each}
+          <button type="button" class="mais" onclick={() => (ob.aoConcluir ??= []).push(novoAoConcluir())}>+ Ao concluir: desativar ou ativar</button>
+          <p class="fraco dica">Desativar: a ativação não pode mais ser ativada, ou a condicionante deixa de valer. Ativar: libera a ativação travada, ou faz a condicionante valer.</p>
+        {/if}
       </div>
     {/each}
     <button type="button" class="mais" onclick={() => lista.push(novoObjetivo())}>+ Objetivo</button>
@@ -294,12 +328,12 @@
           <button type="button" role="tab" aria-selected={aba === k} class:atual={aba === k} onclick={() => (aba = k)}>
             {rotulo}
             {#if contagem[k] !== undefined}<span class="qtd">{contagem[k]}</span>{/if}
-            {#if ps.length}<span class="alerta" class:erro={ps.some((p) => p.tipo === 'erro')} title="{ps.length} ponto(s) fora do livro">!</span>{/if}
+            {#if avisos && ps.length}<span class="alerta" class:erro={ps.some((p) => p.tipo === 'erro')} title="{ps.length} ponto(s) fora do livro">!</span>{/if}
           </button>
         {/each}
       </div>
       <button type="button" class="ajuda-botao" aria-pressed={ajuda} aria-expanded={ajuda} onclick={() => (ajuda = !ajuda)}>
-        ? Ajuda de balanceamento{#if problemas.length} <span class="alerta" class:erro={erros}>{problemas.length}</span>{/if}
+        ? Ajuda de balanceamento{#if avisos && problemas.length} <span class="alerta" class:erro={erros}>{problemas.length}</span>{/if}
       </button>
     </div>
 
@@ -311,6 +345,10 @@
           <h2>Ajuda de balanceamento</h2>
           <button type="button" class="x" aria-label="Fechar a ajuda" onclick={() => (ajuda = false)}>×</button>
         </div>
+        <label class="avisos">
+          <input type="checkbox" checked={avisos} onchange={(e) => mudarAvisos(e.currentTarget.checked)} />
+          Avisar pontos fora do balanceamento (marcas nas abas e no botão Salvar)
+        </label>
         {#if problemas.length}
           <p class="resumo">
             {erros ? `${erros} regra(s) do livro não cumprida(s)` : ''}{erros && problemas.length > erros ? ' e ' : ''}{problemas.length > erros ? `${problemas.length - erros} valor(es) fora do indicado` : ''}
@@ -462,7 +500,7 @@
       {#if id !== 'novo'}<button type="button" class="secundario" onclick={cancelarEdicao}>Cancelar</button>{/if}
       <button type="button" class="perigo" onclick={apagar}>Apagar</button>
       {#if mudou}<small class="pendente">Alterações não salvas</small>{/if}
-      {#if problemas.length}<button type="button" class="fora" onclick={() => (ajuda = true)}>{erros ? '✖' : '⚠'} {problemas.length} ponto(s) fora do livro: ver ajuda</button>{/if}
+      {#if avisos && problemas.length}<button type="button" class="fora" onclick={() => (ajuda = true)}>{erros ? '✖' : '⚠'} {problemas.length} ponto(s) fora do livro: ver ajuda</button>{/if}
       {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
     </div>
   </form>
@@ -540,6 +578,16 @@
   .atual .alerta:not(.erro) {
     background: var(--fundo);
     color: var(--destaque);
+  }
+  .avisos {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 10px;
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 0.88rem;
+    color: #c9bfb5;
   }
   .cabeca-ajuda {
     display: flex;

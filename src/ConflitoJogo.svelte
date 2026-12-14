@@ -3,7 +3,7 @@
   import { mostrar } from './tela.svelte.js'
   import Texto from './Texto.svelte'
   import * as banco from './banco.js'
-  import { rolarElemento, investir, devolver, completa, falta, zerar, marcar, disparar as dispararAt, acionar, liberada, vale, acharAtivacao, acharObjetivo, custoObjetivo, etapasDaVez, quandoTexto, trocado, pressoesDaRolagem, usarPressoes } from './conflito.js'
+  import { rolarElemento, investir, devolver, completa, falta, zerar, marcar, disparar as dispararAt, acionar, liberada, vale, acharAtivacao, acharObjetivo, custoObjetivo, etapasDaVez, quandoTexto, trocado, pressoesDaRolagem, usarPressoes, porObjetivo, concluido } from './conflito.js'
 
   // Modo de ativação: rola os dados do Conflito e de cada Ameaça e investe os pontos nas ativações.
   // infectados = quantos estão na cena (para os Sucessos dos objetivos); onmudou = salvar
@@ -70,6 +70,21 @@
     onmudou()
   }
   const nomeDe = (id) => acharAtivacao(c, id)?.nome || 'ativação sem nome'
+  const nomeAlvo = (id) => acharAtivacao(c, id)?.nome || c.condicionantes.find((co) => co.id === id)?.nome || 'item apagado'
+
+  // objetivo concluído (pelos Infectados na cena): marca, para valerem os efeitos "ao concluir", e anota
+  $effect(() => {
+    for (const ob of [...c.principais, ...c.secundarios]) {
+      const agora = concluido(ob, n || 1)
+      if (!!ob.concluido === agora) continue
+      ob.concluido = agora
+      const efeitos = (ob.aoConcluir ?? []).filter((e) => e.alvo)
+      if (agora && efeitos.length) {
+        const lista = efeitos.map((e) => `${e.acao === 'desativa' ? 'desativa' : 'ativa'} ${nomeAlvo(e.alvo)}`).join(', ')
+        c.registro = [`Objetivo ${ob.nome || 'sem nome'} concluído: ${lista}`, ...(c.registro ?? [])].slice(0, 16)
+      }
+    }
+  })
 
   // Pressões dos Infectados: rolagens do chat (de quem não é o Assimilador) com Pressões nos dados mantidos
   let chat = $state([])
@@ -198,6 +213,7 @@
     <div class="ativacoes">
       {#each el.ativacoes as at}
         {@const solta = liberada(c, at)}
+        {@const porOb = porObjetivo(c, at.id)}
         {@const pronta = solta && completa(at)}
         {@const obLigado = at.objetivo?.n > 0 ? acharObjetivo(c, at.objetivo.alvo) : null}
         {@const temAc = at.acumula?.n > 0 && !!acharAtivacao(c, at.acumula.alvo)}
@@ -241,8 +257,13 @@
               {/each}
             </ul>
           {/if}
-          {#if acharAtivacao(c, at.depois) || (!troca && (temAc || obLigado)) || at.disparos}
+          {#if acharAtivacao(c, at.depois) || (!troca && (temAc || obLigado)) || at.disparos || porOb}
             <p class="ligado">
+              {#if porOb}
+                <span class="por-objetivo" class:ativa={porOb.acao === 'ativa'}>
+                  {porOb.acao === 'ativa' ? '🔓 Liberada' : '⛔ Desativada'}: objetivo {porOb.ob.nome || 'sem nome'} concluído
+                </span>
+              {/if}
               {#if acharAtivacao(c, at.depois)}
                 <button class="link" onclick={() => irPara(at.depois)}>{solta ? '🔓 Liberada por' : '🔒 Só depois de'} {nomeDe(at.depois)}{#if (at.depoisVezes || 1) > 1}
                     {' '}({Math.min(acharAtivacao(c, at.depois).disparos || 0, at.depoisVezes)}/{at.depoisVezes} vezes){/if}</button>
@@ -322,6 +343,9 @@
                 {@render contador(ob, 'progresso', total, ob.nome || 'objetivo')}
                 {#if ob.extra}<small class="mudou" class:auxilia={ob.extra < 0}>{ob.extra > 0 ? '+' : '−'}{Math.abs(ob.extra)} pelas ativações</small>{/if}
                 {#if ob.efeito}<Texto texto={ob.efeito} tag="small" />{/if}
+                {#if ob.aoConcluir?.some((e) => e.alvo)}
+                  <small class="ao-concluir">Ao concluir: {ob.aoConcluir.filter((e) => e.alvo).map((e) => `${e.acao === 'desativa' ? 'desativa' : 'ativa'} ${nomeAlvo(e.alvo)}`).join(', ')}</small>
+                {/if}
               </li>
             {/each}
           </ul>
@@ -336,9 +360,11 @@
           {#each c.condicionantes as co}
             {@const valendo = vale(c, co)}
             {@const ligada = acharAtivacao(c, co.ligada)}
+            {@const porOb = porObjetivo(c, co.id)}
             <li class:encerrada={!valendo}>
               <span>{co.nome || 'Sem nome'}
-                {#if ligada}<span class="estado" class:valendo>{valendo ? 'Valendo' : co.modo === 'desde' ? 'Ainda não vale' : 'Encerrada'}</span>{/if}
+                {#if porOb}<span class="estado" class:valendo>{valendo ? 'Valendo' : 'Encerrada'}: objetivo {porOb.ob.nome || 'sem nome'} concluído</span>
+                {:else if ligada}<span class="estado" class:valendo>{valendo ? 'Valendo' : co.modo === 'desde' ? 'Ainda não vale' : 'Encerrada'}</span>{/if}
               </span>
               {#if co.efeito}<Texto texto={co.efeito} tag="small" />{/if}
               {#if co.gatilho?.n > 0}
@@ -410,6 +436,17 @@
   .pressoes button {
     padding: 3px 10px;
     white-space: nowrap;
+  }
+  .por-objetivo {
+    color: var(--perigo);
+    font-size: 0.82rem;
+  }
+  .por-objetivo.ativa {
+    color: #7fbf7f;
+  }
+  .ao-concluir {
+    flex-basis: 100%;
+    color: #d9a066;
   }
   .ao-chat {
     margin: 6px 0 0;
