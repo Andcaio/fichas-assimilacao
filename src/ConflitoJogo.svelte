@@ -2,12 +2,14 @@
   import { rolarConflito } from './regras.js'
   import { mostrar } from './tela.svelte.js'
   import Texto from './Texto.svelte'
-  import { rolarElemento, investir, devolver, completa, falta, zerar, marcar, disparar as dispararAt, acionar, liberada, vale, acharAtivacao, acharObjetivo, custoObjetivo, etapasDaVez, quandoTexto, trocado } from './conflito.js'
+  import * as banco from './banco.js'
+  import { rolarElemento, investir, devolver, completa, falta, zerar, marcar, disparar as dispararAt, acionar, liberada, vale, acharAtivacao, acharObjetivo, custoObjetivo, etapasDaVez, quandoTexto, trocado, pressoesDaRolagem, usarPressoes } from './conflito.js'
 
   // Modo de ativação: rola os dados do Conflito e de cada Ameaça e investe os pontos nas ativações.
   // infectados = quantos estão na cena (para os Sucessos dos objetivos); onmudou = salvar
   // enviar(personagem) devolve a função que manda a rolagem ao chat da campanha (mesa = nome dela)
-  let { c = $bindable(), infectados = 1, onmudou, enviar = null, mesa = '' } = $props()
+  // campanha/mestre = ids, para ler as rolagens dos Infectados no chat
+  let { c = $bindable(), infectados = 1, onmudou, enviar = null, mesa = '', campanha = '', mestre = '' } = $props()
   const NOME = { A: 'Sucesso', B: 'Adaptação', C: 'Pressão' }
   const ICONE = { A: 'sucesso', B: 'adaptacao', C: 'pressao' }
   const TIPOS = ['A', 'B', 'C']
@@ -68,6 +70,37 @@
     onmudou()
   }
   const nomeDe = (id) => acharAtivacao(c, id)?.nome || 'ativação sem nome'
+
+  // Pressões dos Infectados: rolagens do chat (de quem não é o Assimilador) com Pressões nos dados mantidos
+  let chat = $state([])
+  $effect(() => {
+    if (!campanha) return
+    const junta = (l) => (chat = [...new Map([...chat, ...l].map((r) => [r.id, r])).values()].sort((a, b) => (a.criada < b.criada ? 1 : -1)))
+    const carregar = () => banco.rolagens(campanha).then(junta, () => {})
+    const parar = banco.ouvirRolagens(campanha, (r) => junta([r]), carregar, (id) => (chat = chat.filter((r) => r.id !== id)))
+    carregar()
+    return parar
+  })
+  const comPressao = $derived(
+    chat
+      .filter((r) => r.autor !== mestre)
+      .map((r) => ({ ...r, pressoes: pressoesDaRolagem(r.dados) }))
+      .filter((r) => r.pressoes > 0)
+      .slice(0, 8)
+  )
+  let destino = $state(0) // 0 = Conflito; 1.. = Ameaça
+  const elDestino = $derived(destino > 0 ? (c.ameacas[destino - 1] ?? c) : c)
+  const nomeEl = (el) => (el === c ? c.nome || 'Conflito' : el.nome || 'Ameaça sem nome')
+  function pressoes(n, r = null) {
+    const el = elDestino
+    if (n < 0) {
+      if (!el.pontos?.C) return
+      el.pontos.C--
+    } else if (usarPressoes(c, el, n, r?.id ?? null) === false) return
+    const de = r ? ` (${r.personagem || 'Infectado'})` : ''
+    c.registro = [`Pressões dos Infectados: ${n > 0 ? '+' : '−'}${Math.abs(n)} ${Math.abs(n) > 1 ? 'Pressões' : 'Pressão'} em ${nomeEl(el)}${de}`, ...(c.registro ?? [])].slice(0, 16)
+    onmudou()
+  }
   // leva até a ativação ligada (e pisca, para achar na tela)
   function irPara(id) {
     const el = document.getElementById('at-' + id)
@@ -242,6 +275,38 @@
   </div>
 
   <aside class="coluna">
+    <section class="cartao pressoes">
+      <h2>Pressões dos Infectados</h2>
+      <p class="fraco dica">Use as Pressões que os Infectados tiraram para pagar ativações: elas entram nos pontos para investir. Role o Conflito antes, porque uma rolagem nova troca os pontos soltos.</p>
+      {#if c.ameacas.length}
+        <label class="n">Colocar em
+          <select class="campo" bind:value={destino}>
+            <option value={0}>{c.nome || 'Conflito'} (Conflito)</option>
+            {#each c.ameacas as am, i}<option value={i + 1}>{am.nome || 'Ameaça sem nome'}</option>{/each}
+          </select>
+        </label>
+      {/if}
+      <div class="avulsa">
+        <span>{@render icone('C')} {elDestino.pontos?.C || 0} para investir</span>
+        <button class="secundario" onclick={() => pressoes(-1)} disabled={!elDestino.pontos?.C} aria-label="Tirar 1 Pressão">−1</button>
+        <button class="secundario" onclick={() => pressoes(1)} aria-label="Somar 1 Pressão">+1 {@render icone('C')}</button>
+      </div>
+      {#if campanha}
+        <h3>Do chat</h3>
+        {#each comPressao as r (r.id)}
+          {@const usada = (c.pressoesUsadas ?? []).includes(r.id)}
+          <div class="do-chat" class:usada>
+            <span><b>{r.personagem || 'Infectado'}</b> <small>{r.dados.uso}</small></span>
+            <button class="secundario" disabled={usada} onclick={() => pressoes(r.pressoes, r)}>
+              {usada ? '✓ Usada' : `Usar ${r.pressoes}`} {@render icone('C')}
+            </button>
+          </div>
+        {:else}
+          <p class="fraco">Nenhuma rolagem com Pressão no chat ainda.</p>
+        {/each}
+      {/if}
+    </section>
+
     <section class="cartao">
       <h2>Objetivos</h2>
       <p class="fraco dica">Marque aqui os Sucessos que os Infectados investem em cada objetivo.</p>
@@ -316,6 +381,35 @@
   }
   .etapas li {
     display: block;
+  }
+  .avulsa,
+  .do-chat {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .avulsa span,
+  .do-chat span {
+    flex: 1;
+    min-width: 0;
+  }
+  .do-chat {
+    padding: 5px 0;
+    border-top: 1px solid var(--borda);
+  }
+  .do-chat small {
+    display: block;
+    color: var(--apagado);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .do-chat.usada {
+    opacity: 0.55;
+  }
+  .pressoes button {
+    padding: 3px 10px;
+    white-space: nowrap;
   }
   .ao-chat {
     margin: 6px 0 0;

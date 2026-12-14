@@ -283,7 +283,7 @@
 {:else if c === false}
   <p class="fraco">Esse Conflito não existe mais.</p>
 {:else if modo === 'jogo'}
-  <ConflitoJogo bind:c infectados={nCena} onmudou={guardar} {enviar} mesa={campanha.nome} />
+  <ConflitoJogo bind:c infectados={nCena} onmudou={guardar} {enviar} mesa={campanha.nome} campanha={campanha.id} mestre={campanha.mestre} />
   {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
 {:else}
   <form class="editor" onsubmit={salvar} novalidate>

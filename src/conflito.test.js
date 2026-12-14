@@ -304,3 +304,21 @@ test('efeito alternativo: da 3ª vez em diante troca o efeito normal por outro, 
   vez()
   assert.equal(fuga.progresso, 12)
 })
+
+import { pressoesDaRolagem, usarPressoes } from './conflito.js'
+
+test('Pressões dos Infectados: conta só os dados mantidos e cada rolagem do chat vale uma vez', () => {
+  const d = { dados: [{ dado: 'd6', simbolos: 'C' }, { dado: 'd10', simbolos: 'CC' }, { dado: 'd10', simbolos: 'ABBC' }], mantidos: [1, 2] }
+  assert.equal(pressoesDaRolagem(d), 3)
+  assert.equal(pressoesDaRolagem({ dados: [], mantidos: [] }), 0)
+  const { c } = patrulha()
+  c.pontos = { A: 1, B: 0, C: 2 }
+  assert.equal(usarPressoes(c, c, 3, 77), 3)
+  assert.equal(c.pontos.C, 5)
+  assert.equal(usarPressoes(c, c, 3, 77), false, 'a mesma rolagem não entra duas vezes')
+  assert.equal(usarPressoes(c, c, 1), 1, 'Pressão avulsa, sem rolagem')
+  assert.equal(c.pontos.C, 6)
+  assert.equal(usarPressoes(c, c, 0), false)
+  zerar(c)
+  assert.deepEqual(c.pressoesUsadas, [])
+})

@@ -202,6 +202,22 @@ export function acionar(c, co) {
   return n
 }
 
+// Pressões dos Infectados: as dos dados mantidos numa rolagem do chat (d = rolagem.dados)
+export const pressoesDaRolagem = (d) => contar((d?.mantidos ?? []).map((i) => d.dados?.[i]).filter(Boolean)).C
+// põe n Pressões nos pontos soltos de el (Conflito ou Ameaça), para investir nas ativações.
+// rolagem = id da rolagem do chat de onde vieram: cada uma só pode ser usada uma vez
+export function usarPressoes(c, el, n, rolagem = null) {
+  if (!(n > 0)) return false
+  if (rolagem != null) {
+    c.pressoesUsadas ??= []
+    if (c.pressoesUsadas.includes(rolagem)) return false
+    c.pressoesUsadas.push(rolagem)
+  }
+  el.pontos ??= { A: 0, B: 0, C: 0 }
+  el.pontos.C = (el.pontos.C || 0) + n
+  return n
+}
+
 // fim do Conflito: zera rolagens, pontos, investimentos e os Sucessos marcados
 export function zerar(c) {
   for (const ob of [...c.principais, ...c.secundarios]) {
@@ -218,6 +234,7 @@ export function zerar(c) {
     }
   }
   for (const co of c.condicionantes ?? []) co.acionada = 0
+  c.pressoesUsadas = []
   c.registro = []
 }
 
