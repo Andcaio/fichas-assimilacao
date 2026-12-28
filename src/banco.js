@@ -48,6 +48,8 @@ export const entrarCampanha = async (codigo, nome, ficha) =>
   ok(await supabase.rpc('entrar_campanha', { cod: codigo, nome_jogador: nome, ficha_id: ficha || null }))
 export const escolherFicha = async (campanha, jogador, ficha) =>
   ok(await supabase.from('campanha_jogadores').update({ ficha: ficha || null }).eq('campanha', campanha).eq('jogador', jogador))
+// Infectado perdido: copia a minha ficha que está na mesa para os NPCs do Assimilador (uma vez só)
+export const guardarPerdido = async (campanha) => ok(await supabase.rpc('guardar_perdido', { c: campanha }))
 export const tirarDaMesa = async (campanha, jogador) =>
   ok(await supabase.from('campanha_jogadores').delete().eq('campanha', campanha).eq('jogador', jogador))
 export const apagarCampanha = async (id) => ok(await supabase.from('campanhas').delete().eq('id', id))

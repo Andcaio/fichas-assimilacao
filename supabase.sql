@@ -153,6 +153,28 @@ create policy "so o assimilador" on public.conflitos for all to authenticated
 create policy "so o assimilador" on public.npcs for all to authenticated
   using (public.eh_mestre(campanha)) with check (public.eh_mestre(campanha));
 
+-- Trocar um Infectado perdido (pág. 124): antes de sair da mesa, a ficha dele é copiada para os NPCs do Assimilador.
+-- O jogador não escreve em npcs; esta função copia só a ficha dele que está na mesa, e uma vez só
+-- (origem = id da ficha, igual ao botão "Virar NPC").
+create or replace function public.guardar_perdido(c uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  f public.fichas;
+  novo uuid := gen_random_uuid();
+begin
+  -- trava a vaga: dois pedidos ao mesmo tempo não criam duas cópias
+  perform 1 from public.campanha_jogadores where campanha = c and jogador = auth.uid() for update;
+  select x.* into f from public.campanha_jogadores j
+    join public.fichas x on x.id = j.ficha and x.dono = j.jogador
+    where j.campanha = c and j.jogador = auth.uid();
+  if f.id is null then raise exception 'Você não tem ficha nesta campanha'; end if;
+  if exists (select 1 from public.npcs where campanha = c and dados ->> 'origem' = f.id) then return; end if;
+  insert into public.npcs (id, campanha, dados)
+    values (novo, c, f.dados || jsonb_build_object('id', novo, 'origem', f.id));
+end $$;
+revoke all on function public.guardar_perdido(uuid) from public, anon;
+grant execute on function public.guardar_perdido(uuid) to authenticated;
+
 -- ===== Chat de rolagens da campanha =====
 -- Assimilador e jogadores da mesa leem e mandam rolagens; ninguém edita; só o Assimilador apaga (limpar o chat).
 create table if not exists public.rolagens (

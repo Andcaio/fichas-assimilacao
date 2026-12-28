@@ -67,9 +67,20 @@
   }
 
   // o Assimilador só lê a ficha que está na mesa: depois da troca, ele não a copia mais
-  const podeSair = () =>
-    !euPerdi ||
-    confirmar('Trocar de personagem?', `${minhaFicha.nome || 'O Infectado'} sai desta campanha, e o Assimilador deixa de ver a ficha. Se ele quiser ficar com o personagem, precisa usar "Virar NPC" antes.`, { sim: 'Trocar' })
+  async function podeSair() {
+    if (!euPerdi) return true
+    const nome = minhaFicha.nome || 'O Infectado'
+    if (!(await confirmar('Trocar de personagem?', `${nome} sai desta campanha. O Assimilador fica com uma cópia nos NPCs dele, e a ficha continua na sua lista.`, { sim: 'Trocar' }))) return false
+    ocupado = true
+    try {
+      await banco.guardarPerdido(campanha.id)
+      return true
+    } catch {
+      return confirmar('A cópia não foi feita', `Não deu para guardar ${nome} nos NPCs do Assimilador. Se trocar assim mesmo, ele deixa de ver a ficha; para ficar com o personagem, ele precisa usar "Virar NPC" antes.`, { sim: 'Trocar assim mesmo', perigo: true })
+    } finally {
+      ocupado = false
+    }
+  }
   async function criarNovo() {
     if (await podeSair()) oncriar(campanha.id)
   }
