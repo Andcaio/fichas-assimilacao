@@ -2,8 +2,7 @@
   import { confirmar } from './aviso.svelte.js'
   import { tick } from 'svelte'
   import * as banco from './banco.js'
-  import { contar } from './conflito.js'
-  import { rolarConflito } from './regras.js'
+  import { rolarConflito, contarMantidos } from './regras.js'
   import { mostrar } from './tela.svelte.js'
 
   // Chat de rolagens da campanha, num painel à direita. campanha = { id, nome }
@@ -90,9 +89,9 @@
     return `${n.map(([t, q]) => q + t).join(' + ')} (${dados.length} dado${dados.length > 1 ? 's' : ''})`
   }
   const resumo = (d) => {
-    const total = contar((d.mantidos ?? []).map((i) => d.dados[i]).filter(Boolean))
+    const total = contarMantidos(d.dados, d.mantidos ?? [], d)
     const partes = Object.entries(total).filter(([, q]) => q).map(([k, q]) => `${q} ${NOME[k][q > 1 ? 1 : 0]}`)
-    return partes.join(', ') || 'só faces vazias'
+    return partes.join(', ') || 'nenhum símbolo'
   }
 </script>
 
@@ -128,7 +127,7 @@
               </span>
             {/each}
           </div>
-          <p class="total">Resultado: <b>{resumo(d)}</b></p>
+          <p class="total">Resultado: <b>{resumo(d)}</b>{#if d.penalidade}<small>{' '}· com a penalidade da Saúde</small>{:else if d.adaptou}<small>{' '}· gastou {d.adaptou} Adaptaç{d.adaptou > 1 ? 'ões' : 'ão'} contra a penalidade</small>{/if}</p>
         </article>
       {:else}
         <p class="vazio">Nenhuma rolagem ainda. Os jogadores mandam as rolagens pela própria ficha, no botão "Enviar ao chat".</p>

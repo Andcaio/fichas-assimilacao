@@ -4,9 +4,11 @@
     rolar, rolarAssimilada, podeMarcar, clicar, criacao, xpTotal, bloqueio, atende, escolherPacote,
     NAIPES, ASSIMILACOES, descreverCusto, mudarAssimilacao, rolarTesteAssimilacao,
     linhaMutacao, mutacoesDe, pressoesInoportunas, clarezaDeterminacao, inoportunas, anularPressao,
-    custoAssimilada, pagarAssimilada, devolverAssimilada, guardarTeste, perdido, totalPressoes
+    custoAssimilada, pagarAssimilada, devolverAssimilada, guardarTeste, perdido, totalPressoes,
+    assimilando, nivelSaude, penalidadeSaude, contarMantidos
   } from './regras.js'
   import Saude from './Saude.svelte'
+  import Tempo from './Tempo.svelte'
   import CaboDeGuerra from './CaboDeGuerra.svelte'
   import Criacao from './Criacao.svelte'
   import Mutacao from './Mutacao.svelte'
@@ -60,6 +62,33 @@
   const custoAss = $derived(custoAssimilada(ficha)) // 'ass' | 'det' | null (não dá para pagar)
   let pago = $state(null) // o que foi gasto, para devolver ao cancelar
 
+  // Antes de rolar (págs. 41, 59, 63 e 67): Empenho e cada Origem mantêm um dado a mais; Perseverança ignora a
+  // penalidade da Saúde. Nos Níveis 2 e 1, agir já custa 1 de Determinação. Tudo é cobrado ao rolar
+  const ORIGENS = [['evento', 'Evento Marcante'], ['ocupacao', 'Ocupação']]
+  let empenho = $state(false)
+  let perseveranca = $state(false)
+  let origens = $state([]) // chaves de ORIGENS escolhidas para esta rolagem
+  const usadas = $derived(ficha.origensUsadas ?? [])
+  const nivel = $derived(nivelSaude(ficha))
+  const detLivre = $derived(assimilando(ficha) ? 0 : (ficha.det ?? 0))
+  const custoAgir = $derived(nivel <= 2 ? 1 : 0)
+  const custoDet = $derived(custoAgir + empenho + (perseveranca && penalidadeSaude(nivel) === 1))
+  const impede = $derived(
+    teste ? ''
+    : !nivel ? 'Sem Pontos de Saúde: não pode agir (pág. 66).'
+    : custoDet > detLivre ? (assimilando(ficha) ? 'Conclua a Assimilação para gastar Determinação (pág. 59).' : 'Faltam Pontos de Determinação para esta rolagem.')
+    : ''
+  )
+  const alternarOrigem = (k) => (origens = origens.includes(k) ? origens.filter((o) => o !== k) : [...origens, k])
+  function soltarExtras() {
+    empenho = perseveranca = false
+    origens = []
+  }
+
+  // o que valia na hora de rolar: quantos dados manter e a penalidade
+  let regra = $state(null) // { min, max, nivel, ignorada }
+  let adaptou = $state(false) // gastou Adaptação para ignorar a penalidade
+
   // o botão gasta os pontos na hora; cancelar antes de rolar devolve
   function modoAssimilado() {
     if (assimilada === 'paga') {
@@ -110,6 +139,7 @@
     teste = false // o teste pendente continua liberado no botão Assimilar
     assimilada = instinto = instinto2 = aptidao = resultado = null
     mantidos = []
+    soltarExtras()
   }
   function escolher(chave, nome) {
     if (travado) return
@@ -136,7 +166,7 @@
   async function enviarChat() {
     envio = 'enviando'
     try {
-      await onenviar({ ...usado, dados: resultado.map(({ dado, simbolos, face }) => ({ dado, simbolos, face })), mantidos: [...mantidos].sort((a, b) => a - b) })
+      await onenviar({ ...usado, dados: resultado.map(({ dado, simbolos, face }) => ({ dado, simbolos, face })), mantidos: [...mantidos].sort((a, b) => a - b), ...ajuste })
       envio = 'enviado'
     } catch (e) {
       envio = e?.message || 'Não deu para enviar.'
@@ -146,9 +176,23 @@
   function rolarDados() {
     resultadoTeste = teste
     envio = ''
+    adaptou = false
     if (teste) usado = { tipo: 'teste', uso: `Nível de Assimilação ${ficha.ass}: 1d10 + ${ficha.ass}d12` }
     else if (assimilada === 'paga') usado = { tipo: 'assimilada', uso: `${instinto} + ${instinto2} (${nInstinto + ficha.instintos[instinto2]}d12)` }
     else usado = { tipo: 'normal', uso: `${instinto} (${nInstinto}d6)` + (aptidao ? ` + ${aptidao[1]} (${nAptidao}d10)` : '') }
+    if (!teste) {
+      const n = 1 + empenho + (assimilada === 'paga') // só o dado da Origem pode ser descartado (pág. 64)
+      regra = { min: n, max: n + origens.length, nivel, ignorada: perseveranca && penalidadeSaude(nivel) === 1 }
+      const extras = [
+        empenho && 'Empenho',
+        ...ORIGENS.filter(([k]) => origens.includes(k)).map(([k]) => `Origem: ${ficha[k]}`),
+        regra.ignorada && 'Perseverança'
+      ].filter(Boolean)
+      if (extras.length) usado.uso += ` · ${extras.join(' · ')}`
+      if (custoDet) ficha.det -= custoDet
+      if (origens.length) ficha.origensUsadas = [...usadas, ...origens]
+      soltarExtras()
+    }
     if (teste) {
       resultado = rolarTesteAssimilacao(ficha.ass)
       // passou pela mutação em jogo: Instintos podem subir com Experiência (pág. 248); o teste inicial não conta
@@ -174,11 +218,19 @@
   // se algum faltar, volta para os símbolos de texto acima
   const ICONE = { A: 'sucesso', B: 'adaptacao', C: 'pressao' }
   let icones = $state(true)
+  // Penalidade da Saúde no resultado: no Nível 1 o teste só dá certo gastando 2 Adaptações (pág. 67)
+  const brutos = $derived(contarMantidos(resultado ?? [], mantidos))
+  const custoAdaptar = $derived(regra?.nivel === 1 ? 2 : 1)
+  const penalizado = $derived(!!resultado && !resultadoTeste && !!regra && !regra.ignorada && penalidadeSaude(regra.nivel) > 0)
+  const ignorou = $derived(adaptou && brutos.B >= custoAdaptar) // trocar os dados mantidos pode tirar a Adaptação
+  const ajuste = $derived(
+    !penalizado ? {} : ignorou ? { adaptou: custoAdaptar } : { penalidade: regra.nivel === 1 ? Math.max(2, brutos.A) : penalidadeSaude(regra.nivel) }
+  )
   // "2 Sucessos, 1 Pressão" dos dados mantidos
   const soma = $derived.by(() => {
-    const letras = mantidos.map((i) => resultado?.[i]?.simbolos ?? '').join('')
+    const total = contarMantidos(resultado ?? [], mantidos, ajuste)
     return Object.entries(SIMBOLO)
-      .map(([l, [, um, varios]]) => [letras.split(l).length - 1, um, varios])
+      .map(([l, [, um, varios]]) => [total[l], um, varios])
       .filter(([n]) => n)
       .map(([n, um, varios]) => `${n} ${n > 1 ? varios : um}`)
       .join(', ')
@@ -441,6 +493,7 @@
     {#if aba === 'Saúde'}
       <!-- bloco de Saúde igual ao da ficha: clique nas gotas para marcar dano -->
       <div class="papel"><Saude bind:ficha /></div>
+      {#if !editando && !travado}<Tempo bind:ficha />{/if}
     {:else if aba === 'Características' && editando}
       <p class="conta">
         Experiência: <b>{regras.xp}/{xpTotal(ficha)}</b>
@@ -683,7 +736,7 @@
       </p>
       <button
         class="cervo"
-        disabled={travado || !teste && (!instinto || (assimilada === 'paga' && !instinto2) || assimilada === 'rolada')}
+        disabled={travado || !!impede || !teste && (!instinto || (assimilada === 'paga' && !instinto2) || assimilada === 'rolada')}
         onclick={rolarDados}
         aria-label="Rolar os dados"
         title="Rolar os dados"
@@ -699,6 +752,31 @@
         </svg>
       </button>
     </div>
+    {#if !teste && instinto && assimilada !== 'rolada'}
+      <div class="extras" role="group" aria-label="Antes de rolar">
+        <button aria-pressed={empenho} disabled={!empenho && custoDet + 1 > detLivre} onclick={() => (empenho = !empenho)} title="Mantém um dado a mais, uma vez por rodada (pág. 59)">
+          Empenho <small>1 Determinação · +1 dado</small>
+        </button>
+        {#if penalidadeSaude(nivel) === 1}
+          <button aria-pressed={perseveranca} disabled={!perseveranca && custoDet + 1 > detLivre} onclick={() => (perseveranca = !perseveranca)} title="Ignora a penalidade da Saúde, uma vez por rodada (pág. 59)">
+            Perseverança <small>1 Determinação · sem penalidade</small>
+          </button>
+        {/if}
+        {#each ORIGENS as [k, rotulo]}
+          {#if ficha[k]?.trim()}
+            <button aria-pressed={origens.includes(k)} disabled={usadas.includes(k)} onclick={() => alternarOrigem(k)} title="{rotulo}: mantém um dado a mais, uma vez por sessão (pág. 63)">
+              {ficha[k]} <small>{usadas.includes(k) ? 'já usada nesta sessão' : `${rotulo} · +1 dado`}</small>
+            </button>
+          {/if}
+        {/each}
+      </div>
+    {/if}
+    {#if !teste && nivel < 5 && !resultado}
+      <p class="penal" class:grave={!!impede}>
+        {#if nivel}Saúde {nivel}: {nivel === 1 ? 'o teste só dá certo gastando 2 Adaptações' : `−${penalidadeSaude(nivel)} Sucesso${penalidadeSaude(nivel) > 1 ? 's' : ''}`}{custoAgir ? ' e agir gasta 1 de Determinação' : ''} (pág. 67).{/if}
+        {impede}
+      </p>
+    {:else if impede}<p class="penal grave">{impede}</p>{/if}
     {#if resultado}
       <div class="dados">
         {#each resultado as d, i}
@@ -719,10 +797,26 @@
           Teste de Assimilação: {soma || 'só faces vazias'}. Cada Sucesso puxa uma carta ♥, cada Adaptação uma ♦ e
           cada Pressão uma ♠ (pág. 124).
           Os pontos ficaram guardados na aba Assimilações.
-        {:else if mantidos.length}Mantidos: {soma || 'só faces vazias'}{:else}Clique no dado que vai manter (normalmente 1).{/if}
+        {:else if mantidos.length}Mantidos: {soma || 'nenhum símbolo'}{:else}Clique nos dados que vai manter.{/if}
+        {#if !resultadoTeste && regra}
+          {@const max = Math.min(regra.max, resultado.length)}
+          {@const min = Math.min(regra.min, resultado.length)}
+          <br />Mantenha {min === max ? min : `de ${min} a ${max}`} dado{max > 1 ? 's' : ''}{min < max ? ' (o da Origem é opcional)' : ''}.
+          {#if mantidos.length > max}<b>Está mantendo {mantidos.length}: só com uma Característica ou mutação que permita.</b>{/if}
+        {/if}
         <br />
         {#each Object.keys(SIMBOLO) as l, i}<span class="item-legenda">{@render simbolo(l)} {SIMBOLO[l][1]}</span>{i < 2 ? ' · ' : ''}{/each}
       </p>
+      {#if penalizado}
+        <p class="penal">
+          {#if ignorou}Penalidade da Saúde ignorada com {custoAdaptar} Adaptaç{custoAdaptar > 1 ? 'ões' : 'ão'}.
+          {:else if regra.nivel === 1}Saúde 1: sem gastar 2 Adaptações, o teste não tem Sucesso.
+          {:else}Já com a penalidade da Saúde {regra.nivel}: −{penalidadeSaude(regra.nivel)} Sucesso{penalidadeSaude(regra.nivel) > 1 ? 's' : ''}.{/if}
+          {#if brutos.B >= custoAdaptar}
+            <button onclick={() => (adaptou = !ignorou)}>{ignorou ? 'Voltar atrás' : `Gastar ${custoAdaptar} Adaptaç${custoAdaptar > 1 ? 'ões' : 'ão'} para ignorar`}</button>
+          {/if}
+        </p>
+      {/if}
       {#if onenviar}
         <div class="enviar" class:roxo={usado?.tipo !== 'normal'}>
           <button onclick={enviarChat} disabled={!mantidos.length || envio === 'enviando' || envio === 'enviado'}>
@@ -1480,6 +1574,55 @@
   .cervo:disabled {
     opacity: 0.35;
     cursor: not-allowed;
+  }
+  .extras {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .extras button {
+    flex: 1 1 45%;
+    min-width: 0;
+    padding: 5px 8px;
+    border: 1px solid var(--borda);
+    border-radius: 6px;
+    background: var(--fundo);
+    color: var(--texto);
+    font: 600 0.8rem system-ui, sans-serif;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .extras small {
+    display: block;
+    font-weight: 400;
+    font-size: 0.68rem;
+    color: var(--apagado);
+  }
+  .extras button[aria-pressed='true'] {
+    border-color: var(--destaque);
+    background: color-mix(in srgb, var(--destaque) 20%, transparent);
+  }
+  .extras button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .penal {
+    margin: 8px 0 0;
+    font-size: 0.78rem;
+    color: var(--destaque);
+  }
+  .penal.grave {
+    color: var(--perigo);
+  }
+  .penal button {
+    margin-left: 4px;
+    padding: 4px 8px;
+    border: 1px solid var(--destaque);
+    border-radius: 4px;
+    background: none;
+    color: var(--texto);
+    font: 600 0.75rem system-ui, sans-serif;
   }
   .dados {
     display: flex;

@@ -6,7 +6,8 @@ import {
   aindaCabe, CARACTERISTICAS, RESUMOS, escolherPacote, atualizar, rolar, rolarAssimilada,
   NAIPES, ASSIMILACOES, descreverCusto, rolarTesteAssimilacao,
   mutacoesDe, pressoesInoportunas, linhaMutacao, clarezaDeterminacao, anularPressao, encerrarCriacao,
-  custoAssimilada, pagarAssimilada, devolverAssimilada
+  custoAssimilada, pagarAssimilada, devolverAssimilada,
+  nivelSaude, penalidadeSaude, sofrerDano, descansar, tempoRecuperacao, contarMantidos
 } from './regras.js'
 
 test('saúde por nível = 1 + Potência + Resolução (exemplo da pág. 82)', () => {
@@ -382,4 +383,44 @@ test('10 Pressões (Inoportunas + teste em andamento) perdem o Infectado; Clarez
   assert.equal(perdido(f), false)
   f.assimilacoes[2] = 'Garras (11 Pressões)'
   assert.equal(perdido(f), true)
+})
+
+test('dano passa de um Nível de Saúde para o outro e anula o tratamento', () => {
+  const f = novaFicha() // 3 pontos por nível
+  assert.equal(nivelSaude(f), 6)
+  f.tratamento = 2
+  sofrerDano(f, 0)
+  assert.equal(f.tratamento, 2)
+  sofrerDano(f, 7)
+  assert.deepEqual([f.dano, nivelSaude(f), f.tratamento], [[3, 3, 1, 0, 0, 0], 4, 0])
+  sofrerDano(f, 99)
+  assert.deepEqual([f.dano, nivelSaude(f), tempoRecuperacao(f)], [[3, 3, 3, 3, 3, 3], 0, null])
+  assert.deepEqual([6, 5, 4, 3, 2, 1].map(penalidadeSaude), [0, 0, 1, 1, 2, 2])
+})
+
+test('descanso: repouso, semana e tratamento médico', () => {
+  const f = { ...novaFicha(), ass: 4, det: 1, assPontos: 0 }
+  sofrerDano(f, 4) // Nível 5: cura no repouso, 1 + Potência
+  descansar(f)
+  assert.deepEqual([f.dano, f.det, f.assPontos], [[2, 0, 0, 0, 0, 0], 3, 4])
+  descansar(f, true)
+  assert.deepEqual([f.dano, f.det], [[0, 0, 0, 0, 0, 0], 6]) // para no Nível de Determinação
+  sofrerDano(f, 8) // Nível 4: só com uma semana
+  descansar(f)
+  assert.deepEqual(f.dano, [3, 3, 2, 0, 0, 0])
+  descansar(f, true)
+  assert.deepEqual(f.dano, [3, 3, 0, 0, 0, 0])
+  sofrerDano(f, 7) // Nível 2: só com tratamento
+  descansar(f, true)
+  assert.deepEqual(f.dano, [3, 3, 3, 3, 1, 0])
+  f.tratamento = 1
+  descansar(f, true)
+  assert.deepEqual(f.dano, [3, 3, 3, 2, 0, 0])
+})
+
+test('penalidade tira Sucessos dos dados mantidos; Adaptação gasta sai da conta', () => {
+  const dados = [{ simbolos: 'AAC' }, { simbolos: 'ABBC' }, { simbolos: 'AA' }]
+  assert.deepEqual(contarMantidos(dados, [0, 1]), { A: 3, B: 2, C: 2 })
+  assert.deepEqual(contarMantidos(dados, [0], { penalidade: 3 }), { A: 0, B: 0, C: 1 })
+  assert.deepEqual(contarMantidos(dados, [1], { adaptou: 1 }), { A: 1, B: 1, C: 1 })
 })

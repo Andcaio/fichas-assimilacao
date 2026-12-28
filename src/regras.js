@@ -638,6 +638,8 @@ export const novaFicha = () => ({
   conhecimentos: valores(CONHECIMENTOS, 0),
   praticas: valores(PRATICAS, 0),
   dano: [0, 0, 0, 0, 0, 0], // pontos perdidos em cada nível, de Saudável (6) a Incapacitação (1)
+  tratamento: 0, // categorias que o tratamento médico muda no Tempo de Recuperação (pág. 52)
+  origensUsadas: [], // 'evento' e 'ocupacao': uma vez cada por sessão (pág. 63)
   ass: 1, // Nível de Assimilação; o de Determinação é sempre 10 - ass
   det: 9, // Pontos de Determinação disponíveis
   assPontos: 1, // Pontos de Assimilação disponíveis
@@ -672,6 +674,60 @@ export function atualizar(f) {
 
 // "1+Potência+Resolução" Pontos de Saúde em cada um dos 6 níveis (máx. 11, como na ficha)
 export const saudePorNivel = (f) => 1 + f.instintos['Potência'] + f.instintos['Resolução']
+
+// Nível de Saúde atual, de 6 a 1: o primeiro que ainda tem pontos (pág. 66). 0 = perdeu todos
+export function nivelSaude(f) {
+  const k = f.dano.findIndex((d) => d < saudePorNivel(f))
+  return k < 0 ? 0 : 6 - k
+}
+// Sucessos que a Saúde tira de todo teste (pág. 67)
+export const penalidadeSaude = (nivel) => (nivel >= 5 ? 0 : nivel >= 3 ? 1 : 2)
+
+// o que passa de um nível continua no seguinte; dano novo anula o tratamento médico (pág. 52)
+export function sofrerDano(f, n) {
+  const max = saudePorNivel(f)
+  if (n > 0) f.tratamento = 0
+  for (let k = 0; k < 6 && n > 0; k++) {
+    const cabe = Math.min(n, Math.max(0, max - f.dano[k]))
+    f.dano[k] += cabe
+    n -= cabe
+  }
+}
+function regenerar(f, n) {
+  const max = saudePorNivel(f)
+  for (let k = 5; k >= 0 && n > 0; k--) {
+    const ferida = Math.min(f.dano[k], max) // Potência ou Resolução podem ter baixado
+    const cura = Math.min(n, ferida)
+    f.dano[k] = ferida - cura
+    n -= cura
+  }
+  if (f.dano.every((d) => !d)) f.tratamento = 0
+}
+
+// Tempo de Recuperação (págs. 52 e 67): 'repouso', 'semana' ou null (não se recupera sem tratamento)
+export function tempoRecuperacao(f) {
+  const nivel = nivelSaude(f)
+  const n = nivel && nivel + (f.tratamento ?? 0)
+  return n >= 5 ? 'repouso' : n >= 3 ? 'semana' : null
+}
+export const fimDeCena = (f) => (f.assPontos = f.ass ?? 0) // pág. 60
+// Repouso completo (págs. 60 e 67): 1 + Resolução de Determinação e, se já for o tempo, 1 + Potência de Saúde.
+// Uma semana vale 7 repousos, mais a Recuperação semanal
+export function descansar(f, semana = false) {
+  const tempo = tempoRecuperacao(f)
+  const dias = semana ? 7 : 1
+  const cura = 1 + f.instintos['Potência']
+  if (tempo === 'repouso') regenerar(f, dias * cura)
+  else if (tempo === 'semana' && semana) regenerar(f, cura)
+  f.det = limitar((f.det ?? 0) + dias * (1 + f.instintos['Resolução']), 10 - (f.ass ?? 0))
+  fimDeCena(f)
+}
+
+// Símbolos dos dados mantidos, já sem os Sucessos da penalidade e as Adaptações gastas para ignorá-la
+export function contarMantidos(dados, mantidos, { penalidade = 0, adaptou = 0 } = {}) {
+  const t = contarSimbolos(mantidos.map((i) => dados[i]?.simbolos ?? '').join(''))
+  return { A: Math.max(0, t.A - penalidade), B: Math.max(0, t.B - adaptou), C: t.C }
+}
 
 // Dados (Livro Base, págs. 24 e 43): cada ponto de Instinto rola um d6, cada ponto de Conhecimento ou
 // Prática um d10. Faces pela Tabela de Conversão: A = Sucesso, B = Adaptação, C = Pressão, '' = vazia.
