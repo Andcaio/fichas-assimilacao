@@ -1,6 +1,8 @@
 <script>
   import Fichas from './Fichas.svelte'
   import Login from './Login.svelte'
+  import Aviso from './Aviso.svelte'
+  import { fecharTodos } from './aviso.svelte.js'
   import { temBanco, sessaoAtual, aoMudarSessao, sair } from './banco.js'
 
 
@@ -40,7 +42,9 @@
   }
   // precisou logar (link, aba antiga ou inatividade): depois de entrar, começa pelo Início
   $effect(() => {
-    if (usuario === false) history.replaceState(null, '', '#/')
+    if (usuario !== false) return
+    fecharTodos()
+    history.replaceState(null, '', '#/')
   })
   // entrou agora pela tela de login: o tempo começa do zero
   function entrou() {
@@ -56,6 +60,8 @@
   onfocus={() => (conferirInatividade(), usou())}
 />
 <svelte:document onvisibilitychange={() => document.visibilityState === 'visible' && conferirInatividade()} />
+
+<Aviso />
 
 {#if usuario === undefined}
   <p class="carregando">Carregando…</p>

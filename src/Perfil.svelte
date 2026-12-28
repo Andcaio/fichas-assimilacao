@@ -1,4 +1,5 @@
 <script>
+  import { confirmar as perguntar } from './aviso.svelte.js'
   import { nomeDe, mudarNome, mudarSenha, excluirConta, traduzir } from './banco.js'
 
   // chave = onde ficam as fichas desta conta neste navegador (some junto com a conta)
@@ -39,10 +40,8 @@
   }
 
   async function excluir() {
-    const resposta = prompt(
-      'Isso apaga a sua conta, todas as suas fichas e as campanhas em que você é o Assimilador. Não tem volta.\n\nPara confirmar, digite EXCLUIR:'
-    )
-    if (resposta?.trim().toUpperCase() !== 'EXCLUIR') return
+    const texto = 'Isso apaga a sua conta, todas as suas fichas e as campanhas em que você é o Assimilador. Não tem volta.'
+    if (!(await perguntar('Excluir a conta?', texto, { sim: 'Excluir a conta', perigo: true, digitar: 'EXCLUIR' }))) return
     msgExcluir = await tentar('excluir', excluirConta)
     if (msgExcluir.erro) return
     localStorage.removeItem(chave)

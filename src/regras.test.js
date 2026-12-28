@@ -238,7 +238,7 @@ test('pacote de equipamento vira uma linha nas Anotações e trocar substitui a 
 
 test('ficha antiga: o texto de Propósitos Pessoais vai para o Propósito 1', () => {
   const f = atualizar({ propositosPessoais: 'Achar o irmão' })
-  const fim = { foto: '', criacao: false, instintosBase: {} }
+  const fim = { propositoColetivo2: '', foto: '', criacao: false, instintosBase: {} }
   assert.deepEqual(f, { proposito1: 'Achar o irmão', proposito2: '', ...fim })
   assert.deepEqual(atualizar({ proposito1: 'a', proposito2: 'b' }), { proposito1: 'a', proposito2: 'b', ...fim })
   // ficha ainda em criação mantém as regras de criação

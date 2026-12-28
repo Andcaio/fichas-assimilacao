@@ -1,4 +1,5 @@
 <script>
+  import { avisar, confirmar } from './aviso.svelte.js'
   import Painel from './Painel.svelte'
   import Escrita from './Escrita.svelte'
   import Topo from './Topo.svelte'
@@ -30,7 +31,7 @@
     try {
       localStorage.setItem(CHAVE, json)
     } catch {
-      alert('O navegador ficou sem espaço para salvar as fichas. Remova alguma foto ou ficha antiga.')
+      avisar('Sem espaço no navegador', 'Não deu para salvar as fichas aqui. Remova alguma foto ou ficha antiga.')
     }
   })
 
@@ -181,9 +182,9 @@
     copia = $state.snapshot(fichas[aberta])
     fichas[aberta].travada = false
   }
-  function cancelar() {
+  async function cancelar() {
     const mudou = JSON.stringify(copia) !== JSON.stringify($state.snapshot(fichas[aberta]))
-    if (mudou && !confirm('Descartar as alterações feitas desde que clicou em Editar?')) return
+    if (mudou && !(await confirmar('Descartar alterações?', 'O que você mudou desde que clicou em Editar será perdido.', { sim: 'Descartar', nao: 'Continuar editando', perigo: true }))) return
     fichas[aberta] = copia
     copia = null
   }
@@ -206,18 +207,18 @@
 
   async function excluir(i) {
     const f = fichas[i]
-    if (!confirm(`Excluir a ficha "${f.nome || 'Sem nome'}"? Isso não pode ser desfeito.`)) return
+    if (!(await confirmar('Excluir a ficha?', `"${f.nome || 'Sem nome'}" será excluída. Não dá para desfazer.`, { sim: 'Excluir', perigo: true }))) return
     if (temBanco && f.nuvem) {
       try {
         await apagar(f.id)
       } catch (e) {
-        alert(`Não deu para excluir no banco, a ficha continua. (${e.message})`)
+        avisar('A ficha não foi excluída', `Não deu para excluir no banco, então ela continua aqui. (${e.message})`)
         return
       }
     }
     clearTimeout(timers.get(f.id))
     if (pendentes.delete(f.id)) guardarPendentes()
-    fichas.splice(fichas.findIndex((x) => x.id === f.id), 1)
+    fichas = fichas.filter((x) => x.id !== f.id) // a lista pode ter mudado enquanto a pergunta estava aberta
   }
 </script>
 

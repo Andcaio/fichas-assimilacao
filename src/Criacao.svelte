@@ -9,9 +9,9 @@
     [ficha.evento && ficha.ocupacao, 'Origens', 'Um Evento Marcante (passado) e uma Ocupação (atual).', 76],
     [ficha.geracao, 'Geração', 'Pré-Colapso, Colapso ou Pós-Colapso.', 78],
     [
-      ficha.proposito1 && ficha.proposito2 && ficha.propositoColetivo,
+      ficha.proposito1 && ficha.proposito2 && ficha.propositoColetivo && ficha.propositoColetivo2,
       'Propósitos',
-      'Dois Propósitos Pessoais e o Coletivo combinado com o grupo.',
+      'Dois Propósitos Pessoais e dois Coletivos, escolhidos entre os que o grupo sugeriu.',
       79
     ],
     [

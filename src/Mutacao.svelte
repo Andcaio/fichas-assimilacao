@@ -1,4 +1,5 @@
 <script>
+  import { confirmar } from './aviso.svelte.js'
   import {
     ASSIMILACOES, NAIPES, descreverCusto, puxarCartas, cartasPuxadas, adquirirMutacao, desfazerMutacao,
     anularPressoesTeste, pressoesInoportunas, perdido
@@ -19,11 +20,11 @@
   const semSalvacao = $derived(antes >= 10) // as Inoportunas sozinhas já dão 10: a Clareza não muda nada
   const singulares = $derived(ASSIMILACOES['♣'].filter(([a]) => !m.cartas?.some(([n, x]) => n === '♣' && x === a)))
 
-  function clareza() {
-    if (confirm('O Infectado atingiu Clareza de Propósito antes do fim da cena? As Pressões deste teste são anuladas.')) anularPressoesTeste(ficha)
+  async function clareza() {
+    if (await confirmar('Clareza de Propósito', 'O Infectado atingiu Clareza de Propósito antes do fim da cena? As Pressões deste teste são anuladas.', { sim: 'Anular Pressões' })) anularPressoesTeste(ficha)
   }
-  function concluir() {
-    if (cabe && !confirm('Ainda há pontos que podem comprar mutações, e o livro pede para gastar todos (pág. 124). Concluir assim mesmo?')) return
+  async function concluir() {
+    if (cabe && !(await confirmar('Ainda há pontos', 'Eles podem comprar mutações, e o livro pede para gastar todos (pág. 124).', { sim: 'Concluir assim mesmo', nao: 'Voltar' }))) return
     ficha.mutacao = null
   }
 </script>

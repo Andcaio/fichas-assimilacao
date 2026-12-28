@@ -1,4 +1,5 @@
 <script>
+  import { confirmar } from './aviso.svelte.js'
   import { rolarConflito } from './regras.js'
   import { mostrar } from './tela.svelte.js'
   import Texto from './Texto.svelte'
@@ -137,8 +138,8 @@
   // anotações abertas ou fechadas: lembra neste navegador
   const CHAVE_NOTAS = 'fichas-assimilacao:notas-conflito'
   let notasAbertas = $state(localStorage.getItem(CHAVE_NOTAS) !== 'fechadas')
-  function encerrar() {
-    if (!confirm('Zerar rolagens, pontos soltos e tudo o que foi investido nas ativações?')) return
+  async function encerrar() {
+    if (!(await confirmar('Zerar o Conflito?', 'Rolagens, pontos soltos, Sucessos marcados e tudo o que foi investido nas ativações voltam ao começo.', { sim: 'Zerar', perigo: true }))) return
     zerar(c)
     onmudou()
   }

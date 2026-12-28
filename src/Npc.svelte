@@ -1,4 +1,5 @@
 <script>
+  import { confirmar } from './aviso.svelte.js'
   import Painel from './Painel.svelte'
   import { novaFicha, atualizar, encerrarCriacao } from './regras.js'
   import * as banco from './banco.js'
@@ -37,8 +38,8 @@
     copia = original
     editando = true
   }
-  function cancelar() {
-    if (mudou && !confirm('Descartar as alterações feitas desde que clicou em Editar?')) return
+  async function cancelar() {
+    if (mudou && !(await confirmar('Descartar alterações?', 'O que você mudou desde que clicou em Editar será perdido.', { sim: 'Descartar', nao: 'Continuar editando', perigo: true }))) return
     f = JSON.parse(copia)
     editando = false
   }
@@ -68,7 +69,7 @@
     }
   }
   async function apagar() {
-    if (!confirm(`Apagar o NPC "${f.nome || 'Sem nome'}"? Não dá para desfazer.`)) return
+    if (!(await confirmar('Apagar o NPC?', `"${f.nome || 'Sem nome'}" será apagado. Não dá para desfazer.`, { sim: 'Apagar', perigo: true }))) return
     try {
       if (id !== 'novo') await banco.apagarMaterial('npcs', id)
       location.hash = voltar.slice(1)

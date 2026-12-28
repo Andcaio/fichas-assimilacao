@@ -1,4 +1,5 @@
 <script>
+  import { confirmar } from './aviso.svelte.js'
   import { tick } from 'svelte'
   import * as banco from './banco.js'
   import { contar } from './conflito.js'
@@ -73,7 +74,7 @@
     ocupado = false
   }
   async function limpar() {
-    if (!confirm(`Apagar todas as rolagens do chat de ${campanha.nome}? Some para todos da mesa e não dá para desfazer.`)) return
+    if (!(await confirmar('Limpar o chat?', `Todas as rolagens de "${campanha.nome}" somem para todos da mesa. Não dá para desfazer.`, { sim: 'Limpar', perigo: true }))) return
     erro = ''
     try {
       await banco.limparChat(campanha.id)

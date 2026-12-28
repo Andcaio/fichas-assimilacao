@@ -630,7 +630,10 @@ export const novaFicha = () => ({
   geracao: '',
   proposito1: '', // os dois Propósitos Pessoais
   proposito2: '',
-  propositoColetivo: '',
+  propositoColetivo: '', // os dois Propósitos Coletivos, escolhidos entre os que a mesa sugeriu (pág. 79)
+  propositoColetivo2: '',
+  coletivoInerte: false, // sem adesão de outro jogador: não dá Clareza de Propósito (pág. 61)
+  coletivoInerte2: false,
   instintos: valores(INSTINTOS, 1), // a 1ª caixa de cada Instinto já vem impressa
   conhecimentos: valores(CONHECIMENTOS, 0),
   praticas: valores(PRATICAS, 0),
@@ -661,6 +664,7 @@ export function atualizar(f) {
     delete f.propositosPessoais
   }
   f.proposito2 ??= ''
+  f.propositoColetivo2 ??= ''
   f.foto ??= ''
   if (!f.nova && !f.instintosBase) encerrarCriacao(f) // ficha de antes do aviso de salvar: a criação já terminou
   return f

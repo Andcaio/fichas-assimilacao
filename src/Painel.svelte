@@ -596,13 +596,25 @@
       <div class="campos">
         <label>Propósito Pessoal 1 <input class="campo" bind:value={ficha.proposito1} placeholder="Um objetivo dele, em frase curta (pág. 79)" /></label>
         <label>Propósito Pessoal 2 <input class="campo" bind:value={ficha.proposito2} placeholder="Outro objetivo dele" /></label>
-        <label>Propósito Coletivo <input class="campo" bind:value={ficha.propositoColetivo} placeholder="O objetivo que o grupo combina junto" /></label>
+        <label>Propósito Coletivo 1 <input class="campo" bind:value={ficha.propositoColetivo} placeholder="Um objetivo escolhido com o grupo (pág. 79)" /></label>
+        <label>Propósito Coletivo 2 <input class="campo" bind:value={ficha.propositoColetivo2} placeholder="Outro objetivo do grupo" /></label>
+        <div class="inertes">
+          <small>Marque como Inerte o que nenhum outro jogador escolheu: ele não dá Clareza de Propósito até alguém aderir (pág. 61).</small>
+          <label><input type="checkbox" bind:checked={ficha.coletivoInerte} /> Coletivo 1 Inerte</label>
+          <label><input type="checkbox" bind:checked={ficha.coletivoInerte2} /> Coletivo 2 Inerte</label>
+        </div>
       </div>
     {:else}
       <dl class="descricao">
         <dt>Propósito Pessoal 1</dt><dd>{ficha.proposito1 || '—'}</dd>
         <dt>Propósito Pessoal 2</dt><dd>{ficha.proposito2 || '—'}</dd>
-        <dt>Propósito Coletivo</dt><dd>{ficha.propositoColetivo || '—'}</dd>
+        {#each [[ficha.propositoColetivo, ficha.coletivoInerte], [ficha.propositoColetivo2, ficha.coletivoInerte2]] as [texto, inerte], i}
+          <dt>Propósito Coletivo {i + 1}</dt>
+          <dd class:inerte={texto && inerte}>
+            {texto || '—'}
+            {#if texto && inerte}<small>Inerte: não dá Clareza até alguém aderir (pág. 61)</small>{/if}
+          </dd>
+        {/each}
       </dl>
       <!-- alcançar um Propósito, fechar um arco ou algo maravilhoso acontecer dá uma Clareza (pág. 62) -->
       {#if !travado}
@@ -1268,6 +1280,30 @@
   }
   .descricao {
     gap: 10px 14px;
+  }
+  .inerte,
+  .inertes small {
+    color: var(--apagado);
+  }
+  .inerte small {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--destaque);
+  }
+  .inertes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+  }
+  .inertes small {
+    flex-basis: 100%;
+    font-size: 0.8rem;
+  }
+  .campos .inertes label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
   }
   .vazio {
     color: var(--apagado);

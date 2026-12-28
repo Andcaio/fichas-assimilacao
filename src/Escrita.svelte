@@ -13,7 +13,8 @@
   const PROPOSITOS = [
     ['proposito1', 'Propósito Pessoal 1', 'Um objetivo dele, em frase curta.', 79],
     ['proposito2', 'Propósito Pessoal 2', 'Outro objetivo dele.', 79],
-    ['propositoColetivo', 'Propósito Coletivo', 'O objetivo que o grupo combina junto.', 79]
+    ['propositoColetivo', 'Propósito Coletivo 1', 'Um objetivo escolhido entre os que o grupo sugeriu.', 79],
+    ['propositoColetivo2', 'Propósito Coletivo 2', 'Outro objetivo do grupo.', 79]
   ]
 
   let seletorFoto = $state()

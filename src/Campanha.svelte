@@ -2,6 +2,7 @@
   import { lerFoto } from './foto.js'
   import * as banco from './banco.js'
   import { perdido } from './regras.js'
+  import { confirmar } from './aviso.svelte.js'
 
   // Tela de uma campanha: capa, nome e descrição no alto; abaixo, os personagens com o nick do dono.
   // minhas = fichas desta conta que podem ir para a mesa; onmudou = recarregar a lista de campanhas
@@ -66,13 +67,16 @@
   }
   async function tirar(j) {
     const sair = j.jogador === eu
-    if (!confirm(sair ? `Sair da campanha "${campanha.nome}"?` : `Tirar ${j.nick || 'este jogador'} da campanha?`)) return
+    const certeza = sair
+      ? await confirmar('Sair da campanha?', `Você sai de "${campanha.nome}". Para voltar, vai precisar do código.`, { sim: 'Sair', perigo: true })
+      : await confirmar('Tirar da campanha?', `${j.nick || 'Este jogador'} sai de "${campanha.nome}". A ficha continua com ele.`, { sim: 'Tirar', perigo: true })
+    if (!certeza) return
     if ((await fazer(() => banco.tirarDaMesa(campanha.id, j.jogador))) === undefined) return
     if (sair) location.hash = '/campanhas'
     else onmudou()
   }
   async function apagar() {
-    if (!confirm(`Apagar a campanha "${campanha.nome}"? Os jogadores saem dela; as fichas deles continuam.`)) return
+    if (!(await confirmar('Apagar a campanha?', `"${campanha.nome}" some para todos. Os jogadores saem dela; as fichas deles continuam.`, { sim: 'Apagar', perigo: true }))) return
     if ((await fazer(() => banco.apagarCampanha(campanha.id))) !== undefined) location.hash = '/campanhas'
   }
 

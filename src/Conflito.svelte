@@ -1,4 +1,5 @@
 <script>
+  import { confirmar } from './aviso.svelte.js'
   import { tick } from 'svelte'
   import * as banco from './banco.js'
   import ConflitoJogo from './ConflitoJogo.svelte'
@@ -80,7 +81,7 @@
     }
   }
   async function apagar() {
-    if (!confirm(`Apagar o Conflito "${c.nome || 'Sem nome'}"? Não dá para desfazer.`)) return
+    if (!(await confirmar('Apagar o Conflito?', `"${c.nome || 'Sem nome'}" será apagado. Não dá para desfazer.`, { sim: 'Apagar', perigo: true }))) return
     try {
       if (id !== 'novo') await banco.apagarMaterial('conflitos', id)
       location.hash = voltar.slice(1)
@@ -96,8 +97,8 @@
     clearTimeout(espera)
     espera = setTimeout(() => (salvando ? guardar() : salvar()), 600)
   }
-  function cancelarEdicao() {
-    if (mudou && !confirm('Descartar as alterações feitas na partitura?')) return
+  async function cancelarEdicao() {
+    if (mudou && !(await confirmar('Descartar alterações?', 'O que você mudou na partitura desde o último Salvar será perdido.', { sim: 'Descartar', nao: 'Continuar editando', perigo: true }))) return
     c = JSON.parse(original)
     modo = 'jogo'
   }
