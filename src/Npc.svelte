@@ -35,7 +35,9 @@
   // (dano, pontos, rolagens) cada mudança salva sozinha
   let copia = null
   function editar() {
-    copia = original
+    clearTimeout(espera)
+    copia = JSON.stringify(f)
+    if (mudou) salvar() // o último clique antes do Editar ainda não tinha ido
     editando = true
   }
   async function cancelar() {
@@ -44,13 +46,17 @@
     editando = false
   }
   let espera
+  const agora = $derived(JSON.stringify(f)) // muda a cada mudança; "mudou" só vira uma vez
   $effect(() => {
-    if (!mudou || editando || id === 'novo') return
-    clearTimeout(espera)
-    espera = setTimeout(() => (salvando ? null : salvar()), 800)
+    if (agora !== original && f && !editando && id !== 'novo') guardar()
   })
+  function guardar() {
+    clearTimeout(espera)
+    espera = setTimeout(() => (salvando ? guardar() : salvar()), 800)
+  }
 
   async function salvar() {
+    const editava = editando // o salvamento automático não fecha uma edição aberta depois dele
     if (f.criacao) encerrarCriacao(f)
     salvando = true
     erro = ''
@@ -59,8 +65,10 @@
       const dados = $state.snapshot(f)
       await banco.salvarMaterial('npcs', campanha.id, novoId, dados)
       original = JSON.stringify(dados)
-      editando = false
-      copia = null
+      if (editava) {
+        editando = false
+        copia = null
+      }
       if (id === 'novo') location.hash = `/campanhas/${campanha.id}/npcs/${novoId}`
     } catch (falha) {
       erro = banco.traduzir(falha)
@@ -91,7 +99,7 @@
         <button class="principal" onclick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar'}</button>
       {:else}
         <small>{salvando ? 'Salvando…' : mudou ? 'Salvando em instantes…' : '✓ Salvo · só você vê'}</small>
-        <button class="secundario" onclick={editar}>Editar</button>
+        <button class="secundario" onclick={editar} disabled={salvando}>Editar</button>
       {/if}
       <button class="perigo" onclick={apagar}>Apagar</button>
     </span>

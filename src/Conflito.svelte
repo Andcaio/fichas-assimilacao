@@ -17,7 +17,6 @@
   let modo = $state(id === 'novo' ? 'editar' : 'jogo')
   let erro = $state('')
   let salvando = $state(false)
-  let salvo = $state(false)
 
   if (id === 'novo') {
     c = novoConflito()
@@ -64,6 +63,7 @@
       campoNome?.focus()
       return
     }
+    const editava = modo === 'editar' // o salvamento automático não fecha uma edição aberta depois dele
     salvando = true
     erro = ''
     try {
@@ -71,9 +71,7 @@
       const dados = $state.snapshot(c)
       await banco.salvarMaterial('conflitos', campanha.id, novoId, dados)
       original = JSON.stringify(dados) // cliques durante o envio continuam como mudança e salvam em seguida
-      modo = 'jogo'
-      salvo = true
-      setTimeout(() => (salvo = false), 1500)
+      if (editava) modo = 'jogo'
       if (id === 'novo') location.hash = `/campanhas/${campanha.id}/conflitos/${novoId}`
     } catch (falha) {
       erro = banco.traduzir(falha)
@@ -97,6 +95,11 @@
   function guardar() {
     clearTimeout(espera)
     espera = setTimeout(() => (salvando ? guardar() : salvar()), 600)
+  }
+  function editar() {
+    clearTimeout(espera)
+    if (mudou) salvar() // o último clique antes do Editar ainda não tinha ido
+    modo = 'editar'
   }
   async function cancelarEdicao() {
     if (mudou && !(await confirmar('Descartar alterações?', 'O que você mudou na partitura desde o último Salvar será perdido.', { sim: 'Descartar', nao: 'Continuar editando', perigo: true }))) return
@@ -307,7 +310,7 @@
   {#if c && modo === 'jogo'}
     <span class="acoes-topo">
       <small>{salvando ? 'Salvando…' : mudou ? 'Salvando em instantes…' : '✓ Salvo'}</small>
-      <button class="secundario" onclick={() => (modo = 'editar')}>Editar conflito</button>
+      <button class="secundario" onclick={editar} disabled={salvando}>Editar conflito</button>
     </span>
   {/if}
 </div>
@@ -497,7 +500,7 @@
     {/if}
 
     <div class="acoes">
-      <button class="principal" disabled={salvando || (!mudou && id !== 'novo')}>{salvando ? 'Salvando…' : salvo ? 'Salvo!' : 'Salvar conflito'}</button>
+      <button class="principal" disabled={salvando || (!mudou && id !== 'novo')}>{salvando ? 'Salvando…' : 'Salvar conflito'}</button>
       {#if id !== 'novo'}<button type="button" class="secundario" onclick={cancelarEdicao}>Cancelar</button>{/if}
       <button type="button" class="perigo" onclick={apagar}>Apagar</button>
       {#if mudou}<small class="pendente">Alterações não salvas</small>{/if}

@@ -1047,6 +1047,7 @@
     border-bottom: 1px solid var(--borda);
   }
   .item {
+    box-sizing: border-box; /* no Editar é um div: sem isto, o espaçamento passa da tela */
     width: 100%;
     display: grid;
     grid-template-columns: 1fr auto 2ch;

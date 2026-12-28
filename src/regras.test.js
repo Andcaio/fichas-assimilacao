@@ -235,6 +235,19 @@ test('pacote de equipamento vira itens; trocar substitui só os do pacote', () =
   for (const p of Object.values(PACOTES)) assert.equal(p.length, 5)
 })
 
+test('trocar de pacote não apaga item que já mudou', () => {
+  const f = novaFicha()
+  escolherPacote(f, 'Combatente')
+  f.itens[0].onde = 'corpo' // só mudou de lugar: sai com o pacote
+  f.itens[2].nome = 'Faca do avô'
+  desgastar(f.itens[4])
+  escolherPacote(f, 'Nômade')
+  assert.deepEqual(f.itens.slice(5).map((x) => x.nome), ['Faca do avô', 'Machado'])
+  escolherPacote(f, 'Mercador')
+  assert.equal(f.itens.length, 7)
+  assert.equal(new Set(f.itens.map((x) => x.id)).size, 7)
+})
+
 test('desgaste: a Qualidade cai com tantas Pressões quanto o nível', () => {
   const item = novoItem('Faca')
   const quedas = []

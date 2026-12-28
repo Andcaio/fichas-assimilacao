@@ -677,11 +677,15 @@ export function oficina(item) {
   return obras
 }
 
-// os itens do pacote levam 'pacote' no id: trocar o pacote troca só eles
+// os itens do pacote levam 'pacote' no id: trocar o pacote troca só eles, e fica o que já foi renomeado, melhorado ou gasto
 const doPacote = (nome) => PACOTES[nome].map(([item, escassez], n) => novoItem(item, { id: 'pacote' + n, escassez }))
+const CAMPOS_DO_ITEM = ['nome', 'qualidade', 'escassez', 'desgaste', 'espacos', 'nota', 'usos'] // sem o lugar: só mudar de lugar não conta
 export function escolherPacote(f, nome) {
+  const antigos = PACOTES[f.pacote] ? doPacote(f.pacote) : []
+  const intacto = (x) => antigos.some((a) => a.id === x.id && CAMPOS_DO_ITEM.every((k) => (a[k] ?? null) === (x[k] ?? null)))
+  const ficam = f.itens.filter((x) => !intacto(x)).map((x) => (x.id.startsWith('pacote') ? { ...x, id: novoItem().id } : x))
   f.pacote = nome
-  f.itens = [...(nome ? doPacote(nome) : []), ...f.itens.filter((x) => !x.id.startsWith('pacote'))]
+  f.itens = [...(nome ? doPacote(nome) : []), ...ficam]
   f.notas = f.notas.replace(/^Equipamento inicial \(Pacote .*$\n?/m, '') // versões antigas punham o pacote nas Anotações
 }
 

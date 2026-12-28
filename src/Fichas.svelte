@@ -100,6 +100,8 @@
   const guardarPendentes = () => localStorage.setItem(PENDENTES, JSON.stringify([...pendentes]))
   let estadoBanco = $state(temBanco ? 'carregando' : 'local') // 'ok' | 'erro'
   let sincronizou = $state(false) // só envia depois de saber o que já está no banco
+  const aoAbrir = new Map(fichas.map((f) => [f.id, JSON.stringify(f)])) // para saber o que mudou antes da 1ª resposta do banco
+  const marcadas = new Set() // as que mudaram nesse meio tempo
   const enviadas = new Map() // id -> JSON que o banco tem
   const timers = new Map()
 
@@ -108,13 +110,12 @@
     // quem abre o site direto na ficha nunca envia nada
     const primeira = !sincronizou
     if (!temBanco || (aberta >= 0 && !primeira)) return
-    const usando = fichas[aberta] && { id: fichas[aberta].id, json: JSON.stringify(fichas[aberta]) }
     try {
       const remotas = (await baixar(usuario.id)).map(atualizar)
       if (aberta >= 0 && !primeira) return
-      // mexeu na ficha enquanto o banco respondia: vale a daqui
-      if (usando && JSON.stringify(fichas.find((f) => f.id === usando.id)) !== usando.json) pendentes.add(usando.id), guardarPendentes()
       for (const r of remotas) enviadas.set(r.id, JSON.stringify(paraBanco(r)))
+      // o que esperava envio e já é igual ao banco não espera mais
+      if (primeira) for (const f of fichas) if (enviadas.get(f.id) === JSON.stringify(paraBanco(f)) && pendentes.delete(f.id)) guardarPendentes()
       fichas = mesclar($state.snapshot(fichas), remotas, pendentes)
       estadoBanco = 'ok'
       sincronizou = true
@@ -131,7 +132,18 @@
 
   // ficha salva (travada) que mudou sobe para o banco; editando ou em criação, só sobe no Salvar
   $effect(() => {
-    if (!sincronizou) return
+    if (!sincronizou) {
+      // sem resposta do banco ainda: marca o que mudou aqui, para a 1ª sincronização não trazer a versão antiga por cima
+      if (!temBanco) return
+      for (const f of fichas) {
+        if (!f.travada) continue // em edição já vale a daqui
+        const mudou = aoAbrir.get(f.id) !== JSON.stringify(f)
+        if (mudou && !pendentes.has(f.id)) marcadas.add(f.id), pendentes.add(f.id), guardarPendentes()
+        // voltou ao que era: não segura a versão do banco, que pode ser mais nova
+        else if (!mudou && marcadas.delete(f.id)) pendentes.delete(f.id), guardarPendentes()
+      }
+      return
+    }
     for (const f of fichas) {
       if (!f.travada) continue
       const json = JSON.stringify(paraBanco(f))
