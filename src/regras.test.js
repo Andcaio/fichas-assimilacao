@@ -322,3 +322,64 @@ test('Clareza de Propósito: sobe a Determinação e enche os pontos', () => {
   clarezaDeterminacao(f)
   assert.deepEqual([f.ass, f.det], [2, 8])
 })
+
+import {
+  guardarTeste, puxarCartas, cartasPuxadas, adquirirMutacao, desfazerMutacao, anularPressoesTeste, assimilando
+} from './regras.js'
+
+test('processo de mutação: guarda os pontos, puxa cartas, cobra o custo e trava a Determinação até concluir', () => {
+  const f = novaFicha()
+  guardarTeste(f, [{ simbolos: 'ABC' }, { simbolos: 'AA' }])
+  assert.equal(f.assimilar, false)
+  assert.deepEqual(f.mutacao.pontos, { A: 3, B: 1, C: 1 })
+  assert.ok(assimilando(f))
+  usarPonto(f, 9)
+  assert.equal(f.det, 9)
+
+  puxarCartas(f, () => 0) // sempre a primeira que sobra: sem repetir
+  assert.deepEqual(f.mutacao.cartas.map(([n]) => n), ['♥', '♥', '♥', '♦', '♠'])
+  assert.equal(new Set(f.mutacao.cartas.map(String)).size, 5)
+
+  const [sensitiva] = cartasPuxadas(f)
+  assert.deepEqual(sensitiva.mutacoes.map((x) => x.impede), ['', '', '', 'exige Assimilação 3+', 'exige Assimilação 5+', 'exige Assimilação 7+'])
+  const linha = sensitiva.mutacoes[1].linha // 2 Sucessos
+  adquirirMutacao(f, '♥', linha)
+  assert.deepEqual([f.assimilacoes[0], f.mutacao.pontos.A], [linha, 1])
+  assert.deepEqual(cartasPuxadas(f)[0].mutacoes.slice(0, 3).map((x) => x.impede), ['', 'já tem', 'faltam pontos'])
+  adquirirMutacao(f, '♥', linha) // de novo não compra nem gasta
+  assert.equal(f.mutacao.pontos.A, 1)
+  desfazerMutacao(f, 0)
+  assert.deepEqual([f.assimilacoes[0], f.mutacao.pontos.A], ['', 3])
+})
+
+test('processo de mutação: sem símbolos não abre; Clareza anula as Pressões; nunca passa das 13 cartas', () => {
+  const f = novaFicha()
+  guardarTeste(f, [{ simbolos: '' }, { simbolos: '' }])
+  assert.equal(f.mutacao, null)
+  assert.equal(assimilando(f), false)
+  guardarTeste(f, [{ simbolos: 'ACC' }])
+  anularPressoesTeste(f)
+  assert.deepEqual(f.mutacao.pontos, { A: 1, B: 0, C: 0 })
+  guardarTeste(f, [{ simbolos: 'CC' }])
+  anularPressoesTeste(f)
+  assert.equal(f.mutacao, null)
+  guardarTeste(f, [{ simbolos: 'A'.repeat(20) }])
+  puxarCartas(f)
+  assert.equal(new Set(f.mutacao.cartas.map(String)).size, 13)
+})
+
+import { perdido, totalPressoes } from './regras.js'
+
+test('10 Pressões (Inoportunas + teste em andamento) perdem o Infectado; Clareza antes do repouso evita', () => {
+  const f = novaFicha()
+  f.assimilacoes[2] = 'Garras (8 Pressões)'
+  assert.equal(perdido(f), false)
+  guardarTeste(f, [{ simbolos: 'AC' }])
+  assert.deepEqual([totalPressoes(f), perdido(f)], [9, false])
+  guardarTeste(f, [{ simbolos: 'ACC' }])
+  assert.deepEqual([totalPressoes(f), perdido(f)], [10, true])
+  anularPressoesTeste(f)
+  assert.equal(perdido(f), false)
+  f.assimilacoes[2] = 'Garras (11 Pressões)'
+  assert.equal(perdido(f), true)
+})

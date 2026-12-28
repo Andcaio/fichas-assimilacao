@@ -7,7 +7,7 @@
   import ChatMesa from './ChatMesa.svelte'
   import Anotacoes from './Anotacoes.svelte'
   import OpcoesDados from './OpcoesDados.svelte'
-  import { atualizar } from './regras.js'
+  import { atualizar, perdido } from './regras.js'
   import * as banco from './banco.js'
 
   // rota: campanhas | campanhas/<id> | campanhas/<id>/<ficha> (o mestre lendo a ficha de um jogador)
@@ -96,6 +96,19 @@
     const f = daMesa.find((x) => x.id === fichaVista)
     vista = f ? { ...$state.snapshot(f), travada: true } : null
   })
+  // Infectado perdido vira personagem do Assimilador (pág. 124): uma cópia vai para os NPCs, onde dá para
+  // salvar mudanças. origem = id da ficha, para o segundo clique abrir o NPC em vez de duplicar
+  async function virarNpc() {
+    const { id: origem, ...ficha } = banco.paraBanco($state.snapshot(vista))
+    const npc = await fazer(async () => {
+      const ja = (await banco.listarMaterial('npcs', aberta.id)).find((x) => x.dados.origem === origem)
+      if (ja) return ja.id
+      const novo = crypto.randomUUID()
+      await banco.salvarMaterial('npcs', aberta.id, novo, { ...ficha, id: novo, origem })
+      return novo
+    })
+    if (npc) location.hash = `/campanhas/${aberta.id}/npcs/${npc}`
+  }
   // manda uma rolagem ao chat desta campanha em nome de um personagem (ficha vista, NPC, Conflito)
   const enviarComo = (personagem) => async (rolagem) => {
     try {
@@ -136,9 +149,13 @@
     <span><a class="ir campanha" href="#/campanhas/{partes[1]}"><span class="seta" aria-hidden="true">←</span> {aberta?.nome ?? 'Campanha'}</a>
       {#if aberta}· <button class="chat-botao" class:atual={chatAberto} aria-pressed={chatAberto} onclick={() => (chatAberto = !chatAberto)}>Chat de rolagens</button> <OpcoesDados campanha={aberta.id} mestre={souMestre} />{/if}</span>
     <small>Ficha de {donoVista} · só leitura: o que mudar aqui não é salvo</small>
+    {#if vista && souMestre && perdido(vista)}
+      <span class="botoes"><button class="principal" onclick={virarNpc} disabled={ocupado} title="Copia o personagem para os seus NPCs; a ficha do jogador continua com ele">{ocupado ? 'Abrindo…' : 'Virar NPC'}</button></span>
+    {/if}
   </nav>
+  {#if erro}<div class="pagina"><p class="erro" role="alert">{erro}</p></div>{/if}
   {#if vista}
-    {#key vista.id}<Painel bind:ficha={vista} editando={false} onenviar={aberta ? enviarComo(vista.nome) : null} mesa={aberta?.nome} />{/key}
+    {#key vista.id}<Painel bind:ficha={vista} mestre={souMestre} editando={false} onenviar={aberta ? enviarComo(vista.nome) : null} mesa={aberta?.nome} />{/key}
   {:else}
     <p class="pagina fraco">{carregando || !mesaPronta ? 'Carregando…' : 'Essa ficha não está mais nesta campanha.'}</p>
   {/if}

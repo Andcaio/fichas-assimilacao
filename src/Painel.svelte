@@ -4,11 +4,12 @@
     rolar, rolarAssimilada, podeMarcar, clicar, criacao, xpTotal, bloqueio, atende, escolherPacote,
     NAIPES, ASSIMILACOES, descreverCusto, mudarAssimilacao, rolarTesteAssimilacao,
     linhaMutacao, mutacoesDe, pressoesInoportunas, clarezaDeterminacao, inoportunas, anularPressao,
-    custoAssimilada, pagarAssimilada, devolverAssimilada
+    custoAssimilada, pagarAssimilada, devolverAssimilada, guardarTeste, perdido, totalPressoes
   } from './regras.js'
   import Saude from './Saude.svelte'
   import CaboDeGuerra from './CaboDeGuerra.svelte'
   import Criacao from './Criacao.svelte'
+  import Mutacao from './Mutacao.svelte'
   import Veias from './Veias.svelte'
   import { lerFoto } from './foto.js'
   import { mostrar } from './tela.svelte.js'
@@ -16,7 +17,10 @@
   // salva = modo de jogo (rolagem, Saúde, pontos do Cabo de Guerra e Anotações);
   // editando = o mesmo painel com todos os campos abertos, dentro dos limites do livro
   // onenviar(rolagem) manda a rolagem ao chat da campanha (mesa = nome dela); sem campanha, não aparece
-  let { ficha = $bindable(), editando = false, onenviar = null, mesa = '' } = $props()
+  let { ficha = $bindable(), editando = false, onenviar = null, mesa = '', mestre = false } = $props()
+  // Infectado perdido: o jogador só vê a ficha; o Assimilador (mestre) segue rolando. Editar continua aberto, para corrigir enganos
+  const perdeu = $derived(perdido(ficha))
+  const travado = $derived(perdeu && !mestre && !editando)
   const regras = $derived(criacao(ficha))
 
   // cada mutação escolhida vira uma linha no texto do naipe, que continua editável à mão
@@ -85,6 +89,12 @@
     ficha.assimilar = true
   }
 
+  let lado = $state()
+  function abrirMutacao() {
+    aba = 'Assimilações'
+    lado.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }
+
   let seletorFoto = $state()
   async function escolherFoto(e) {
     const arquivo = e.currentTarget.files[0]
@@ -102,6 +112,7 @@
     mantidos = []
   }
   function escolher(chave, nome) {
+    if (travado) return
     fechada = false
     if (teste) return
     if (assimilada === 'paga') {
@@ -143,7 +154,9 @@
       // passou pela mutação em jogo: Instintos podem subir com Experiência (pág. 248); o teste inicial não conta
       if (ficha.assimilar !== 'inicial') ficha.instintoLiberado = true
       mantidos = resultado.map((_, i) => i)
-      teste = ficha.assimilar = false
+      teste = false
+      guardarTeste(ficha, resultado) // os pontos ficam na ficha até escolher as mutações
+      aba = 'Assimilações'
       mostrar(resultado, { roxo: true, quem: ficha.nome || 'Infectado' })
       return
     }
@@ -161,7 +174,6 @@
   // se algum faltar, volta para os símbolos de texto acima
   const ICONE = { A: 'sucesso', B: 'adaptacao', C: 'pressao' }
   let icones = $state(true)
-  const pressoesMantidas = $derived(mantidos.map((i) => resultado?.[i]?.simbolos ?? '').join('').split('C').length - 1)
   // "2 Sucessos, 1 Pressão" dos dados mantidos
   const soma = $derived.by(() => {
     const letras = mantidos.map((i) => resultado?.[i]?.simbolos ?? '').join('')
@@ -280,7 +292,18 @@
   {#if ficha.foto}<img src={ficha.foto} alt="" />{:else}{(ficha.nome || '?').trim()[0]}{/if}
 {/snippet}
 
-<div class="painel">
+<div class="painel" class:perdeu>
+  {#if perdeu}
+    <section class="aviso-perda" role="status">
+      <h2>Perdido para a Assimilação</h2>
+      <p>
+        As Pressões chegaram a {totalPressoes(ficha)}.
+        {#if mestre}O jogador perdeu o controle: este personagem agora é seu, e você decide o destino dele (pág. 124).
+        {:else}Você não controla mais este personagem: ele agora é do Assimilador, que decide o destino dele (pág. 124).{/if}
+        {#if pressoes < 10 && !ficha.mutacao?.cartas}Só uma Clareza de Propósito antes do fim da cena evita a perda (aba Assimilações).{/if}
+      </p>
+    </section>
+  {/if}
   <!-- coluna 1: quem é, Instintos e recursos -->
   <section class="quem">
     <header class="identidade">
@@ -344,7 +367,8 @@
   <section class="cabo-area">
     <!-- Cabo de Guerra igual ao da ficha: os Níveis se digitam no círculo, os pontos se gastam com um clique -->
     <h3 class="grupo">Cabo de Guerra</h3>
-    <div class="papel cabo"><CaboDeGuerra bind:ficha livre={editando} /></div>
+    <div class="papel cabo" inert={travado}><CaboDeGuerra bind:ficha livre={editando} /></div>
+    {#if !travado}
     <!-- sem Pontos de Determinação, a Assimilação avança um Nível e a Determinação recua (pág. 124) -->
     {#if ficha.det === 0 && (ficha.ass ?? 0) < 10}
       <div class="descer">
@@ -353,7 +377,12 @@
         <small>Determinação {10 - ficha.ass} → {9 - ficha.ass}, Assimilação {ficha.ass} → {ficha.ass + 1}: use na próxima perda de Determinação. Depois, faça o Teste de Assimilação (pág. 124).</small>
       </div>
     {/if}
-    {#if ficha.assimilar && ficha.ass && !editando}
+    {#if ficha.mutacao && !editando}
+      <div class="assimilar">
+        <button class="assimilada" onclick={abrirMutacao}>Mutação em andamento · ver pontos e cartas</button>
+        <small>Até concluir, não dá para gastar Determinação (pág. 59).</small>
+      </div>
+    {:else if ficha.assimilar && ficha.ass && !editando}
       <div class="assimilar">
         <button class="assimilada" class:ativa={teste} aria-pressed={teste} onclick={assimilar}>Assimilar</button>
         <small>
@@ -373,6 +402,7 @@
       >
         {#if assimilada === 'paga'}Cancelar rolagem assimilada (devolve os pontos){:else}Rolagem assimilada · gasta {custoAss === 'det' ? '2 Pontos de Determinação' : '1 Ponto de Assimilação'}{/if}
       </button>
+    {/if}
     {/if}
 
   </section>
@@ -401,7 +431,7 @@
   </section>
 
   <!-- coluna 3: abas -->
-  <section class="lado">
+  <section class="lado" bind:this={lado}>
     <div class="abas" role="tablist">
       {#each ABAS as a}
         <button role="tab" aria-selected={aba === a} class:ativa={aba === a} onclick={() => (aba = a)}>{a}</button>
@@ -497,6 +527,7 @@
         </div>
       {/each}
     {:else if aba === 'Assimilações'}
+      {#if ficha.mutacao}<Mutacao bind:ficha {travado} />{/if}
       {@render contadorPressoes()}
       {#if temAssimilacao}
         <button class="detalhes" aria-pressed={detalhes} onclick={() => (detalhes = !detalhes)}>
@@ -574,6 +605,7 @@
         <dt>Propósito Coletivo</dt><dd>{ficha.propositoColetivo || '—'}</dd>
       </dl>
       <!-- alcançar um Propósito, fechar um arco ou algo maravilhoso acontecer dá uma Clareza (pág. 62) -->
+      {#if !travado}
       <section class="clareza">
         {#if clareza === 'pressao'}
           <h4>Anular 1 Pressão de qual Inoportuna?</h4>
@@ -603,11 +635,14 @@
           <p>Use quando um Propósito for alcançado, um arco terminar bem ou algo maravilhoso acontecer (pág. 62).</p>
         {/if}
       </section>
+      {/if}
     {/if}
   </section>
 
   <!-- caixa de rolagem: escolha nas listas, clique no cervo para rolar -->
-  {#if !editando && fechada}
+  <!-- perdido: some, mas espera o resultado do teste ser visto e enviado ao chat -->
+  {#if travado && !resultado}
+  {:else if !editando && fechada}
   <button class="rolagem reabrir" onclick={() => (fechada = false)} aria-label="Abrir a caixa de rolagem" title="Abrir a caixa de rolagem">
     🎲
   </button>
@@ -636,7 +671,7 @@
       </p>
       <button
         class="cervo"
-        disabled={!teste && (!instinto || (assimilada === 'paga' && !instinto2) || assimilada === 'rolada')}
+        disabled={travado || !teste && (!instinto || (assimilada === 'paga' && !instinto2) || assimilada === 'rolada')}
         onclick={rolarDados}
         aria-label="Rolar os dados"
         title="Rolar os dados"
@@ -671,11 +706,7 @@
         {#if resultadoTeste}
           Teste de Assimilação: {soma || 'só faces vazias'}. Cada Sucesso puxa uma carta ♥, cada Adaptação uma ♦ e
           cada Pressão uma ♠ (pág. 124).
-          <br />
-          <span class:alerta-pressao={pressoes + pressoesMantidas >= 10}>
-            Pressões das Inoportunas: {pressoes} + {pressoesMantidas} deste teste = {pressoes + pressoesMantidas}/10{pressoes +
-              pressoesMantidas >= 10 ? ' — o Infectado se perde para a Assimilação.' : ''}
-          </span>
+          Os pontos ficaram guardados na aba Assimilações.
         {:else if mantidos.length}Mantidos: {soma || 'só faces vazias'}{:else}Clique no dado que vai manter (normalmente 1).{/if}
         <br />
         {#each Object.keys(SIMBOLO) as l, i}<span class="item-legenda">{@render simbolo(l)} {SIMBOLO[l][1]}</span>{i < 2 ? ' · ' : ''}{/each}
@@ -710,6 +741,33 @@
       'cabo apt lado';
     gap: 0 28px;
     color: var(--texto);
+  }
+  .painel.perdeu {
+    --destaque: var(--perigo);
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      'perda perda perda'
+      'quem apt lado'
+      'cabo apt lado';
+  }
+  .perdeu .retrato img {
+    filter: grayscale(1) contrast(1.2);
+  }
+  .aviso-perda {
+    grid-area: perda;
+    margin-bottom: 20px;
+    padding: 14px 18px;
+    border: 2px solid var(--perigo);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--perigo) 14%, var(--fundo));
+    text-align: center;
+  }
+  .aviso-perda h2 {
+    font-size: 1.7rem;
+    color: var(--perigo);
+  }
+  .aviso-perda p {
+    margin: 0;
   }
   .quem {
     grid-area: quem;
@@ -1169,10 +1227,6 @@
     margin: 4px 0 0;
     font-size: 0.88rem;
   }
-  .alerta-pressao {
-    color: var(--perigo);
-    font-weight: 600;
-  }
   .assim-corpo {
     flex: 1;
     min-width: 0;
@@ -1565,6 +1619,13 @@
       grid-template-rows: none;
       grid-template-areas: 'quem' 'apt' 'cabo' 'lado';
       gap: 28px;
+    }
+    .painel.perdeu {
+      grid-template-rows: none;
+      grid-template-areas: 'perda' 'quem' 'apt' 'cabo' 'lado';
+    }
+    .aviso-perda {
+      margin-bottom: 0;
     }
   }
 </style>

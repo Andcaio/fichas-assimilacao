@@ -10,7 +10,7 @@
   import { ligarMesa, daMesa } from './tela.svelte.js'
   import OpcoesDados from './OpcoesDados.svelte'
   import { lembrar } from './recentes.js'
-  import { novaFicha, atualizar, encerrarCriacao, INSTINTOS } from './regras.js'
+  import { novaFicha, atualizar, encerrarCriacao, INSTINTOS, perdido } from './regras.js'
   import { temBanco, baixar, enviar, apagar, paraBanco, mesclar, campanhas, enviarRolagem, nomeDe, traduzir, canalDados } from './banco.js'
 
   // usuario = conta logada (null sem banco). Cada conta tem a sua cópia local, para quem divide o
@@ -299,6 +299,7 @@
           <span class="texto">
             <strong>{f.nome || 'Sem nome'}</strong>
             <small>{[f.ocupacao, f.geracao].filter(Boolean).join(' · ') || 'Sem ocupação'}</small>
+            {#if perdido(f)}<small class="perdido">Perdido para a Assimilação</small>{/if}
           </span>
         </a>
         <button class="excluir" onclick={() => excluir(i)}>Excluir</button>
@@ -469,6 +470,10 @@
   }
   .texto small {
     color: var(--apagado);
+  }
+  .texto .perdido {
+    color: var(--perigo);
+    font-weight: 600;
   }
   .excluir {
     background: none;

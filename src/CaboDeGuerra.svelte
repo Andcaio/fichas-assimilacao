@@ -3,7 +3,7 @@
 
   // Cabo de Guerra da ficha original. editavel = os Níveis (círculos) podem ser digitados;
   // os pontos sempre podem ser gastos e recuperados com um clique.
-  // livre = pode baixar a Determinação mesmo com o Teste de Assimilação pendente (no Editar)
+  // livre = pode baixar a Determinação mesmo durante o processo de Assimilação (no Editar)
   let { ficha = $bindable(), editavel = true, livre = false } = $props()
 
   // clicar seleciona o número: digitar troca em vez de juntar ("9" + "3" virava 10);

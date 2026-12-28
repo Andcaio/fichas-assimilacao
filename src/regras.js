@@ -587,6 +587,10 @@ export function inoportunas(f) {
 export const pressoesInoportunas = (f) =>
   Math.max(0, inoportunas(f).reduce((soma, m) => soma + m.restantes, 0) - (f.pressoesAnuladas || 0))
 
+// Chegar a 10, somando as Pressões do teste em andamento, perde o Infectado para sempre: ele passa ao Assimilador (pág. 124)
+export const totalPressoes = (f) => pressoesInoportunas(f) + (f.mutacao?.pontos.C ?? 0)
+export const perdido = (f) => totalPressoes(f) >= 10
+
 // Clareza de Propósito: anula 1 Pressão da mutação escolhida; sem Pressões, ela sai da ficha
 export function anularPressao(f, linha) {
   const m = inoportunas(f).find((x) => x.linha === linha)
@@ -689,6 +693,76 @@ export const rolarAssimilada = (n, sorteio = Math.random) => dados(n, 'd12', sor
 // Cada Sucesso puxa uma carta ♥, cada Adaptação uma ♦ e cada Pressão uma ♠.
 export const rolarTesteAssimilacao = (nivel, sorteio = Math.random) => [...dados(1, 'd10', sorteio), ...dados(nivel, 'd12', sorteio)]
 
+// Processo de mutação (pág. 124), guardado em f.mutacao até concluir:
+// { pontos: {A,B,C} ainda por gastar, cartas: null (antes do repouso) ou [[naipe, aspecto]],
+//   feitas: [{ naipe, linha, custo }] }
+const contarSimbolos = (texto) => ({ A: 0, B: 0, C: 0, ...Object.fromEntries(['A', 'B', 'C'].map((l) => [l, texto.split(l).length - 1])) })
+const indiceNaipe = (naipe) => NAIPES.findIndex(([n]) => n === naipe)
+const linhasDe = (texto) => (texto ?? '').split('\n').map((l) => l.trim()).filter(Boolean)
+
+// Até concluir o processo (teste, cartas e mutações) não se gasta Determinação (págs. 59 e 81)
+export const assimilando = (f) => !!((f.assimilar && f.ass) || f.mutacao)
+
+export function guardarTeste(f, resultado) {
+  const pontos = contarSimbolos(resultado.map((d) => d.simbolos).join(''))
+  f.assimilar = false
+  f.mutacao = pontos.A + pontos.B + pontos.C ? { pontos, cartas: null, feitas: [] } : null
+}
+
+// uma carta por símbolo: Sucesso ♥, Adaptação ♦, Pressão ♠; sem repetir (o baralho tem 13 de cada)
+export function puxarCartas(f, sorteio = Math.random) {
+  const { pontos } = f.mutacao
+  f.mutacao.cartas = [['♥', pontos.A], ['♦', pontos.B], ['♠', pontos.C]].flatMap(([naipe, n]) => {
+    const baralho = ASSIMILACOES[naipe].map(([aspecto]) => aspecto)
+    return Array.from({ length: Math.min(n, baralho.length) }, () => [naipe, baralho.splice(Math.floor(sorteio() * baralho.length), 1)[0]])
+  })
+}
+
+// As cartas puxadas com as mutações de cada uma; impede = por que não dá para adquirir ('' = dá)
+export function cartasPuxadas(f) {
+  const { cartas, pontos } = f.mutacao ?? {}
+  return (cartas ?? []).map(([naipe, aspecto]) => {
+    const [, carta, pag, muts] = ASSIMILACOES[naipe].find(([a]) => a === aspecto)
+    const tem = linhasDe(f.assimilacoes[indiceNaipe(naipe)])
+    const mutacoes = muts.map(([custo, nome, req, resumo]) => {
+      const linha = linhaMutacao(aspecto, nome, custo)
+      const precisa = contarSimbolos(custo)
+      const impede = tem.includes(linha)
+        ? 'já tem'
+        : req > (f.ass ?? 0)
+          ? `exige Assimilação ${req}+`
+          : ['A', 'B', 'C'].some((l) => precisa[l] > pontos[l])
+            ? 'faltam pontos'
+            : ''
+      return { custo, nome, req, resumo, linha, impede }
+    })
+    return { naipe, aspecto, carta, pag, mutacoes }
+  })
+}
+
+export function adquirirMutacao(f, naipe, linha) {
+  const m = cartasPuxadas(f).filter((c) => c.naipe === naipe).flatMap((c) => c.mutacoes).find((x) => x.linha === linha)
+  if (!m || m.impede) return
+  const n = indiceNaipe(naipe)
+  f.assimilacoes[n] = [f.assimilacoes[n]?.trim(), linha].filter(Boolean).join('\n')
+  for (const l of m.custo) f.mutacao.pontos[l]--
+  f.mutacao.feitas.push({ naipe, linha, custo: m.custo })
+}
+
+export function desfazerMutacao(f, i) {
+  const [m] = f.mutacao.feitas.splice(i, 1)
+  const n = indiceNaipe(m.naipe)
+  f.assimilacoes[n] = linhasDe(f.assimilacoes[n]).filter((l) => l !== m.linha).join('\n')
+  for (const l of m.custo) f.mutacao.pontos[l]++
+}
+
+// Clareza de Propósito antes do repouso: anula todas as Pressões do teste (pág. 124)
+export function anularPressoesTeste(f) {
+  const { pontos } = f.mutacao
+  pontos.C = 0
+  if (!pontos.A && !pontos.B) f.mutacao = null
+}
+
 // Cabo de Guerra: 10 espaços, os do Nível de Determinação à esquerda e os do de Assimilação à direita.
 // Cada espaço é um ponto, disponível ou já gasto.
 export function marcador(i, f) {
@@ -696,11 +770,11 @@ export function marcador(i, f) {
   return 11 - i <= (f.assPontos ?? f.ass) ? 'ass' : 'ass gasto'
 }
 
-// Com o Teste de Assimilação pendente não se gasta Determinação (pág. 59); livre = correção à mão, no Editar
+// Durante o processo de Assimilação não se gasta Determinação (pág. 59); livre = correção à mão, no Editar
 export function usarPonto(f, i, livre = false) {
   if (i <= 10 - f.ass) {
     const det = clicar(f.det, i)
-    if (livre || !f.assimilar || det > f.det) f.det = det
+    if (livre || !assimilando(f) || det > f.det) f.det = det
   } else f.assPontos = clicar(f.assPontos ?? f.ass, 11 - i)
 }
 
@@ -708,7 +782,7 @@ export function usarPonto(f, i, livre = false) {
 // custoAssimilada diz o que será gasto (null = não dá); devolverAssimilada desfaz ao cancelar.
 export function custoAssimilada(f) {
   if ((f.assPontos ?? f.ass) >= 1) return 'ass'
-  return !f.assimilar && f.det >= 2 ? 'det' : null
+  return !assimilando(f) && f.det >= 2 ? 'det' : null
 }
 export function pagarAssimilada(f) {
   const pago = custoAssimilada(f)

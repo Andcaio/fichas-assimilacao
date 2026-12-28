@@ -103,7 +103,7 @@
 {:else if f === false}
   <p class="pagina fraco">Esse NPC não existe mais.</p>
 {:else}
-  <Painel bind:ficha={f} {editando} onenviar={enviar ? enviar(f.nome || 'NPC') : null} mesa={campanha.nome} />
+  <Painel bind:ficha={f} mestre {editando} onenviar={enviar ? enviar(f.nome || 'NPC') : null} mesa={campanha.nome} />
 {/if}
 
 <style>

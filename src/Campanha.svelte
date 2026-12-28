@@ -1,6 +1,7 @@
 <script>
   import { lerFoto } from './foto.js'
   import * as banco from './banco.js'
+  import { perdido } from './regras.js'
 
   // Tela de uma campanha: capa, nome e descrição no alto; abaixo, os personagens com o nick do dono.
   // minhas = fichas desta conta que podem ir para a mesa; onmudou = recarregar a lista de campanhas
@@ -13,6 +14,8 @@
   let erro = $state('')
   let ocupado = $state(false)
 
+  let perdidos = $state([]) // ids das fichas perdidas para a Assimilação (só o Assimilador lê as fichas)
+
   // recarrega os personagens quando a campanha muda (ou a lista foi recarregada)
   $effect(() => {
     const id = campanha.id
@@ -21,6 +24,8 @@
       (p) => (gente = p),
       (e) => (erro = banco.traduzir(e))
     )
+    const ids = campanha.campanha_jogadores.map((j) => j.ficha).filter(Boolean)
+    if (souMestre) banco.fichasDaMesa(ids).then((l) => (perdidos = l.filter(perdido).map((f) => f.id)), () => {}) // falhou: só fica sem a marca
   })
 
   // devolve o resultado, ou undefined se falhou (as ações sem retorno devolvem null do banco)
@@ -158,6 +163,7 @@
             <span class="texto">
               <strong>{p.ficha ? p.nome || 'Sem nome' : 'Sem Infectado'}</strong>
               {#if p.ocupacao}<small>{p.ocupacao}</small>{/if}
+              {#if perdidos.includes(p.ficha)}<small class="perdido">Perdido para a Assimilação: agora é seu</small>{/if}
               <small class="nick">@{p.nick || 'jogador'}{p.jogador === eu ? ' (você)' : ''}</small>
             </span>
           </svelte:element>
@@ -316,6 +322,10 @@
   .texto small {
     color: var(--apagado);
     font-size: 0.82rem;
+  }
+  .texto .perdido {
+    color: var(--perigo);
+    font-weight: 600;
   }
   .texto .nick {
     color: var(--destaque);
