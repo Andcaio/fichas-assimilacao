@@ -14,7 +14,16 @@
   const ICONE = { A: 'sucesso', B: 'adaptacao', C: 'pressao' }
   const TIPOS = ['A', 'B', 'C']
 
-  let n = $state(infectados)
+  const n = $derived(infectados)
+  // o mesmo campo do editor; vazio volta a ser o número de jogadores da campanha
+  function mudarInfectados(e) {
+    const v = e.currentTarget.valueAsNumber
+    c.infectados = v ? Math.max(1, Math.min(12, Math.round(v))) : null
+    e.currentTarget.value = n
+    onmudou()
+  }
+  // Ameaça neutralizada: os dados e as Ativações dela somem (pág. 205)
+  const neutralizada = (el) => el.neutralizacao > 0 && (el.neutralizado || 0) >= el.neutralizacao
   const feito = (deu) => deu && onmudou()
   async function aoChat(el, titulo, quem) {
     const marca = (v) => (envios = new Map(envios).set(el, v))
@@ -104,7 +113,10 @@
       .slice(0, 8)
   )
   let destino = $state(0) // 0 = Conflito; 1.. = Ameaça
-  const elDestino = $derived(destino > 0 ? (c.ameacas[destino - 1] ?? c) : c)
+  const elDestino = $derived.by(() => {
+    const am = c.ameacas[destino - 1]
+    return am && !neutralizada(am) ? am : c
+  })
   const nomeEl = (el) => (el === c ? c.nome || 'Conflito' : el.nome || 'Ameaça sem nome')
   function pressoes(n, r = null) {
     const el = elDestino
@@ -176,14 +188,18 @@
         {#if el.neutralizacao}
           <p class="neutralizar">
             Neutralizar {@render contador(el, 'neutralizado', el.neutralizacao, `Neutralizar ${quem}`)}
-            {#if (el.neutralizado || 0) >= el.neutralizacao}<span class="ok-tag">Neutralizada</span>{/if}
+            {#if neutralizada(el)}<span class="ok-tag">Neutralizada</span>{/if}
           </p>
         {/if}
       </div>
-      <button class="principal" onclick={() => rolar(el)} disabled={!(el.d6 || el.d10 || el.d12)}>
-        Rolar {[['d6', el.d6], ['d10', el.d10], ['d12', el.d12]].filter(([, q]) => q).map(([d, q]) => q + d).join(' + ') || 'sem dados'}
-      </button>
+      {#if !neutralizada(el)}
+        <button class="principal" onclick={() => rolar(el)} disabled={!(el.d6 || el.d10 || el.d12)}>
+          Rolar {[['d6', el.d6], ['d10', el.d10], ['d12', el.d12]].filter(([, q]) => q).map(([d, q]) => q + d).join(' + ') || 'sem dados'}
+        </button>
+      {/if}
     </header>
+
+    {#if !neutralizada(el)}
 
     {#if el.rolagem?.length}
       <div class="dados" aria-label="Dados rolados">
@@ -277,6 +293,7 @@
         <p class="fraco">Sem ativações. Use Editar conflito para criar.</p>
       {/each}
     </div>
+    {/if}
   </section>
 {/snippet}
 
@@ -303,7 +320,7 @@
         <label class="n">Colocar em
           <select class="campo" bind:value={destino}>
             <option value={0}>{c.nome || 'Conflito'} (Conflito)</option>
-            {#each c.ameacas as am, i}<option value={i + 1}>{am.nome || 'Ameaça sem nome'}</option>{/each}
+            {#each c.ameacas as am, i}<option value={i + 1} disabled={neutralizada(am)}>{am.nome || 'Ameaça sem nome'}</option>{/each}
           </select>
         </label>
       {/if}
@@ -331,7 +348,7 @@
     <section class="cartao">
       <h2>Objetivos</h2>
       <p class="fraco dica">Marque aqui os Sucessos que os Infectados investem em cada objetivo.</p>
-      <label class="n">Infectados na cena <input class="campo" type="number" min="1" max="12" bind:value={n} /></label>
+      <label class="n">Infectados na cena <input class="campo" type="number" min="1" max="12" value={n} onchange={mudarInfectados} /></label>
       {#each [['Principais', c.principais], ['Secundários', c.secundarios]] as [rotulo, lista]}
         {#if lista.length}
           <h3>{rotulo}</h3>

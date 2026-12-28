@@ -5,7 +5,8 @@ import {
   custo, atende, criacao, buscarCaracteristica, podeMarcar, mudarDeterminacao, bloqueio,
   aindaCabe, CARACTERISTICAS, RESUMOS, escolherPacote, atualizar, rolar, rolarAssimilada,
   NAIPES, ASSIMILACOES, descreverCusto, rolarTesteAssimilacao,
-  mutacoesDe, pressoesInoportunas, linhaMutacao, clarezaDeterminacao, anularPressao, encerrarCriacao
+  mutacoesDe, pressoesInoportunas, linhaMutacao, clarezaDeterminacao, anularPressao, encerrarCriacao,
+  custoAssimilada, pagarAssimilada, devolverAssimilada
 } from './regras.js'
 
 test('saúde por nível = 1 + Potência + Resolução (exemplo da pág. 82)', () => {
@@ -18,12 +19,41 @@ test('saúde por nível = 1 + Potência + Resolução (exemplo da pág. 82)', ()
 
 test('cabo de guerra: começa com Determinação 9 e Assimilação 1, tudo disponível', () => {
   const f = novaFicha()
+  f.assimilar = false // teste inicial já feito
   const trilha = Array.from({ length: 10 }, (_, j) => marcador(j + 1, f))
   assert.deepEqual(trilha, [...Array(9).fill('det'), 'ass'])
   usarPonto(f, 9) // gasta 1 de Determinação
   usarPonto(f, 10) // gasta o de Assimilação
   assert.equal(marcador(9, f), 'det gasto')
   assert.equal(marcador(10, f), 'ass gasto')
+})
+
+test('teste de Assimilação pendente trava o gasto de Determinação (pág. 59)', () => {
+  const f = novaFicha()
+  assert.equal(f.assimilar, 'inicial')
+  usarPonto(f, 9)
+  assert.equal(f.det, 9)
+  usarPonto(f, 10) // o Ponto de Assimilação pode
+  assert.equal(f.assPontos, 0)
+  assert.equal(custoAssimilada(f), null) // nem pagando a assimilada com Determinação
+  usarPonto(f, 9, true) // correção no Editar
+  assert.equal(f.det, 8)
+  usarPonto(f, 9) // recuperar pode
+  assert.equal(f.det, 9)
+})
+
+test('rolagem assimilada: 1 de Assimilação ou, sem ele, 2 de Determinação (pág. 59)', () => {
+  const f = { ...novaFicha(), assimilar: false }
+  assert.equal(pagarAssimilada(f), 'ass')
+  assert.deepEqual([f.assPontos, f.det], [0, 9])
+  assert.equal(pagarAssimilada(f), 'det')
+  assert.deepEqual([f.assPontos, f.det], [0, 7])
+  devolverAssimilada(f, 'det')
+  devolverAssimilada(f, 'ass')
+  assert.deepEqual([f.assPontos, f.det], [1, 9])
+  Object.assign(f, { assPontos: 0, det: 1 })
+  assert.equal(pagarAssimilada(f), null)
+  assert.equal(f.det, 1)
 })
 
 test('ganhar Nível de Assimilação: Determinação nova começa cheia e o ponto novo já vale', () => {

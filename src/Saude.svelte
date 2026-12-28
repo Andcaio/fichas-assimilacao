@@ -192,16 +192,27 @@
     grid-column: span 2;
   }
   @media (max-width: 760px) {
+    /* gotas maiores para o dedo; só as que existem, para caber */
     .gotas {
-      gap: 3px;
+      gap: 10px;
     }
     .gota {
-      width: 9px;
-      height: 9px;
+      position: relative;
+      width: 16px;
+      height: 16px;
     }
     .gota:first-child {
-      width: 15px;
-      height: 15px;
+      width: 20px;
+      height: 20px;
+    }
+    .gota::after {
+      content: '';
+      position: absolute;
+      inset: -6px;
+      border-radius: 50%;
+    }
+    .gota.fora {
+      display: none;
     }
   }
 </style>

@@ -62,7 +62,7 @@
       {#each regras.avisos as aviso}<li>{aviso}</li>{/each}
     </ul>
   {/if}
-  <p>Quando terminar, desmarque “Regras de criação” no topo.</p>
+  <p>Quando terminar, clique em Salvar no topo: isso encerra a criação e libera o Teste de Assimilação inicial.</p>
 </aside>
 
 <style>

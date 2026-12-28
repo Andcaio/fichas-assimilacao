@@ -634,6 +634,7 @@ export const novaFicha = () => ({
   ass: 1, // Nível de Assimilação; o de Determinação é sempre 10 - ass
   det: 9, // Pontos de Determinação disponíveis
   assPontos: 1, // Pontos de Assimilação disponíveis
+  assimilar: 'inicial', // Teste de Assimilação pendente: 'inicial' (começa com Assimilação, pág. 81), true ao descer ou false
   caracteristicas: Array.from({ length: 6 }, () => ({ nome: '', desc: '' })),
   assimilacoes: ['', '', '', ''],
   inventario: Array(10).fill(false),
@@ -695,9 +696,29 @@ export function marcador(i, f) {
   return 11 - i <= (f.assPontos ?? f.ass) ? 'ass' : 'ass gasto'
 }
 
-export function usarPonto(f, i) {
-  if (i <= 10 - f.ass) f.det = clicar(f.det, i)
-  else f.assPontos = clicar(f.assPontos ?? f.ass, 11 - i)
+// Com o Teste de Assimilação pendente não se gasta Determinação (pág. 59); livre = correção à mão, no Editar
+export function usarPonto(f, i, livre = false) {
+  if (i <= 10 - f.ass) {
+    const det = clicar(f.det, i)
+    if (livre || !f.assimilar || det > f.det) f.det = det
+  } else f.assPontos = clicar(f.assPontos ?? f.ass, 11 - i)
+}
+
+// Rolagem assimilada: 1 Ponto de Assimilação ou, sem nenhum, 2 de Determinação (pág. 59).
+// custoAssimilada diz o que será gasto (null = não dá); devolverAssimilada desfaz ao cancelar.
+export function custoAssimilada(f) {
+  if ((f.assPontos ?? f.ass) >= 1) return 'ass'
+  return !f.assimilar && f.det >= 2 ? 'det' : null
+}
+export function pagarAssimilada(f) {
+  const pago = custoAssimilada(f)
+  if (pago === 'ass') f.assPontos = (f.assPontos ?? f.ass) - 1
+  if (pago === 'det') f.det -= 2
+  return pago
+}
+export function devolverAssimilada(f, pago) {
+  if (pago === 'ass') f.assPontos = limitar((f.assPontos ?? f.ass) + 1, f.ass)
+  if (pago === 'det') f.det = limitar(f.det + 2, 10 - f.ass)
 }
 
 // Ganhar Nível de Assimilação: o novo Nível de Determinação começa completo e o

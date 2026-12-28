@@ -3,7 +3,8 @@
     INSTINTOS, CONHECIMENTOS, PRATICAS, GERACOES, CARACTERISTICAS, buscarCaracteristica, custo, RESUMOS, PACOTES,
     rolar, rolarAssimilada, podeMarcar, clicar, criacao, xpTotal, bloqueio, atende, escolherPacote,
     NAIPES, ASSIMILACOES, descreverCusto, mudarAssimilacao, rolarTesteAssimilacao,
-    linhaMutacao, mutacoesDe, pressoesInoportunas, clarezaDeterminacao, inoportunas, anularPressao
+    linhaMutacao, mutacoesDe, pressoesInoportunas, clarezaDeterminacao, inoportunas, anularPressao,
+    custoAssimilada, pagarAssimilada, devolverAssimilada
   } from './regras.js'
   import Saude from './Saude.svelte'
   import CaboDeGuerra from './CaboDeGuerra.svelte'
@@ -49,30 +50,32 @@
   const nInstinto = $derived(instinto ? ficha.instintos[instinto] : 0)
   const nAptidao = $derived(aptidao ? (ficha[aptidao[0]][aptidao[1]] ?? 0) : 0)
 
-  // rolagem assimilada: null | 'paga' (ponto gasto, escolhendo dois Instintos) | 'rolada'
+  // rolagem assimilada: null | 'paga' (pontos gastos, escolhendo dois Instintos) | 'rolada'
   let assimilada = $state(null)
   let instinto2 = $state(null)
-  const pontosAss = $derived(ficha.assPontos ?? ficha.ass)
+  const custoAss = $derived(custoAssimilada(ficha)) // 'ass' | 'det' | null (não dá para pagar)
+  let pago = $state(null) // o que foi gasto, para devolver ao cancelar
 
-  // o botão gasta o Ponto de Assimilação na hora; cancelar antes de rolar devolve o ponto
+  // o botão gasta os pontos na hora; cancelar antes de rolar devolve
   function modoAssimilado() {
     if (assimilada === 'paga') {
-      ficha.assPontos = Math.min(pontosAss + 1, ficha.ass)
+      devolverAssimilada(ficha, pago)
       assimilada = null
     } else {
-      ficha.assPontos = pontosAss - 1
+      pago = pagarAssimilada(ficha)
+      if (!pago) return
       assimilada = 'paga'
     }
     instinto = instinto2 = aptidao = resultado = null
     fechada = false
   }
 
-  // Teste de Assimilação: liberado ao descer a Determinação (ficha.assimilar guarda o teste pendente);
+  // Teste de Assimilação: liberado na ficha nova e ao descer a Determinação (ficha.assimilar guarda o teste pendente);
   // o botão Assimilar arma o cervo, e todos os dados rolados contam
   let teste = $state(false)
   let resultadoTeste = $state(false)
   function assimilar() {
-    if (assimilada === 'paga') modoAssimilado() // devolve o ponto da rolagem assimilada em andamento
+    if (assimilada === 'paga') modoAssimilado() // devolve os pontos da rolagem assimilada em andamento
     teste = !teste
     assimilada = instinto = instinto2 = aptidao = resultado = null
     fechada = false
@@ -93,7 +96,7 @@
   // × primeiro limpa escolha e resultados; com a caixa vazia, fecha
   function limparOuFechar() {
     if (!temAlgo) return (fechada = true)
-    if (assimilada === 'paga') modoAssimilado() // devolve o Ponto de Assimilação
+    if (assimilada === 'paga') modoAssimilado() // devolve os pontos
     teste = false // o teste pendente continua liberado no botão Assimilar
     assimilada = instinto = instinto2 = aptidao = resultado = null
     mantidos = []
@@ -137,7 +140,8 @@
     else usado = { tipo: 'normal', uso: `${instinto} (${nInstinto}d6)` + (aptidao ? ` + ${aptidao[1]} (${nAptidao}d10)` : '') }
     if (teste) {
       resultado = rolarTesteAssimilacao(ficha.ass)
-      ficha.instintoLiberado = true // passou pela mutação: Instintos podem subir com Experiência (pág. 248)
+      // passou pela mutação em jogo: Instintos podem subir com Experiência (pág. 248); o teste inicial não conta
+      if (ficha.assimilar !== 'inicial') ficha.instintoLiberado = true
       mantidos = resultado.map((_, i) => i)
       teste = ficha.assimilar = false
       mostrar(resultado, { roxo: true, quem: ficha.nome || 'Infectado' })
@@ -340,20 +344,22 @@
   <section class="cabo-area">
     <!-- Cabo de Guerra igual ao da ficha: os Níveis se digitam no círculo, os pontos se gastam com um clique -->
     <h3 class="grupo">Cabo de Guerra</h3>
-    <div class="papel cabo"><CaboDeGuerra bind:ficha /></div>
+    <div class="papel cabo"><CaboDeGuerra bind:ficha livre={editando} /></div>
     <!-- sem Pontos de Determinação, a Assimilação avança um Nível e a Determinação recua (pág. 124) -->
     {#if ficha.det === 0 && (ficha.ass ?? 0) < 10}
       <div class="descer">
+        <strong>Estado Suscetível</strong>
         <button onclick={descer}>Descer Determinação</button>
-        <small>Determinação {10 - ficha.ass} → {9 - ficha.ass}, Assimilação {ficha.ass} → {ficha.ass + 1}. Depois, faça o Teste de Assimilação (pág. 124).</small>
+        <small>Determinação {10 - ficha.ass} → {9 - ficha.ass}, Assimilação {ficha.ass} → {ficha.ass + 1}: use na próxima perda de Determinação. Depois, faça o Teste de Assimilação (pág. 124).</small>
       </div>
     {/if}
-    {#if ficha.assimilar && !editando}
+    {#if ficha.assimilar && ficha.ass && !editando}
       <div class="assimilar">
         <button class="assimilada" class:ativa={teste} aria-pressed={teste} onclick={assimilar}>Assimilar</button>
         <small>
-          Teste de Assimilação: 1d10 + {ficha.ass}d12.
+          Teste de Assimilação{ficha.assimilar === 'inicial' ? ' inicial' : ''}: 1d10 + {ficha.ass}d12.
           {teste ? 'Clique no cervo para rolar.' : 'Clique em Assimilar para liberar a rolagem.'}
+          Até concluir, não dá para gastar Determinação (pág. 59).
         </small>
       </div>
     {/if}
@@ -361,11 +367,11 @@
       <button
         class="assimilada"
         class:ativa={assimilada === 'paga'}
-        disabled={assimilada !== 'paga' && pontosAss < 1}
-        title={pontosAss < 1 && assimilada !== 'paga' ? 'Sem Pontos de Assimilação' : ''}
+        disabled={assimilada !== 'paga' && !custoAss}
+        title={!custoAss && assimilada !== 'paga' ? 'Sem Pontos de Assimilação nem 2 de Determinação para gastar' : ''}
         onclick={modoAssimilado}
       >
-        {#if assimilada === 'paga'}Cancelar rolagem assimilada (devolve o ponto){:else}Rolagem assimilada · gasta 1 Ponto de Assimilação{/if}
+        {#if assimilada === 'paga'}Cancelar rolagem assimilada (devolve os pontos){:else}Rolagem assimilada · gasta {custoAss === 'det' ? '2 Pontos de Determinação' : '1 Ponto de Assimilação'}{/if}
       </button>
     {/if}
 
@@ -1428,6 +1434,10 @@
     border: 1px solid #b3261e;
     border-radius: 6px;
     background: #b3261e1f;
+  }
+  .descer strong {
+    display: block;
+    margin-bottom: 6px;
   }
   .descer button {
     width: 100%;

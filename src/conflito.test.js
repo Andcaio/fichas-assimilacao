@@ -311,6 +311,7 @@ test('Pressões dos Infectados: conta só os dados mantidos e cada rolagem do ch
   const d = { dados: [{ dado: 'd6', simbolos: 'C' }, { dado: 'd10', simbolos: 'CC' }, { dado: 'd10', simbolos: 'ABBC' }], mantidos: [1, 2] }
   assert.equal(pressoesDaRolagem(d), 3)
   assert.equal(pressoesDaRolagem({ dados: [], mantidos: [] }), 0)
+  assert.equal(pressoesDaRolagem({ ...d, tipo: 'teste' }), 0) // Teste de Assimilação vira mutação
   const { c } = patrulha()
   c.pontos = { A: 1, B: 0, C: 2 }
   assert.equal(usarPressoes(c, c, 3, 77), 3)

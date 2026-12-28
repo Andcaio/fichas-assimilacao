@@ -11,8 +11,9 @@
   let desloca = $state(0)
   function abriu(e) {
     if (!e.currentTarget.open) return
-    const largura = Math.min(280, innerWidth * 0.86)
-    desloca = Math.min(0, innerWidth - 8 - (e.currentTarget.getBoundingClientRect().left + largura))
+    const tela = document.documentElement.clientWidth // innerWidth cresce no celular quando o menu passa da tela
+    const largura = Math.min(280, tela * 0.86)
+    desloca = Math.min(0, tela - 8 - (e.currentTarget.getBoundingClientRect().left + largura))
   }
   const esc = (e) => e.key === 'Escape' && menu?.open && ((menu.open = false), menu.querySelector('summary').focus())
 </script>

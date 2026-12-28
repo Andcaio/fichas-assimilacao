@@ -234,7 +234,8 @@ export function acionar(c, co) {
 }
 
 // Pressões dos Infectados: as dos dados mantidos numa rolagem do chat (d = rolagem.dados)
-export const pressoesDaRolagem = (d) => contar((d?.mantidos ?? []).map((i) => d.dados?.[i]).filter(Boolean)).C
+// as do Teste de Assimilação viram mutação: não pagam ativação
+export const pressoesDaRolagem = (d) => d?.tipo === 'teste' ? 0 : contar((d?.mantidos ?? []).map((i) => d.dados?.[i]).filter(Boolean)).C
 // põe n Pressões nos pontos soltos de el (Conflito ou Ameaça), para investir nas ativações.
 // rolagem = id da rolagem do chat de onde vieram: cada uma só pode ser usada uma vez
 export function usarPressoes(c, el, n, rolagem = null) {
