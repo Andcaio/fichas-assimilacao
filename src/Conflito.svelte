@@ -3,7 +3,7 @@
   import * as banco from './banco.js'
   import ConflitoJogo from './ConflitoJogo.svelte'
   import CampoTexto from './CampoTexto.svelte'
-  import { completar, todasAtivacoes, novaEtapa, novoConflito, novoObjetivo, novaAtivacao, novaAmeaca, novaCondicionante, valorDados, valorTotal, balanceamento, NIVEIS, novoAoConcluir } from './conflito.js'
+  import { completar, todasAtivacoes, novaEtapa, novoConflito, novoObjetivo, novaAtivacao, novaAmeaca, novaCondicionante, valorDados, valorTotal, balanceamento, avisosLigados, CHAVE_AVISOS, NIVEIS, novoAoConcluir } from './conflito.js'
 
   // Conflito salvo abre no modo de ativação; Editar conflito abre a partitura para mudar.
   // Só o Assimilador chega aqui (o banco também só entrega a ele). id = 'novo' ou o id salvo
@@ -34,7 +34,8 @@
   // balanceamento pelo livro: quantos Infectados na cena (vazio = os jogadores da campanha)
   const nCampanha = campanha.campanha_jogadores?.length || 1
   const nCena = $derived((c && c.infectados) || nCampanha)
-  const problemas = $derived(c ? balanceamento(c, nCena) : [])
+  let avisos = $state(avisosLigados()) // desligados: nada é apontado em lugar nenhum
+  const problemas = $derived(c && avisos ? balanceamento(c, nCena) : [])
   const em = (alvo) => problemas.some((p) => p.alvo === alvo)
   const erros = $derived(problemas.filter((p) => p.tipo === 'erro').length)
 
@@ -42,9 +43,6 @@
   const ABAS = [['cena', 'Cena'], ['objetivos', 'Objetivos'], ['ativacoes', 'Ativações'], ['ameacas', 'Ameaças'], ['condicionantes', 'Condicionantes'], ['notas', 'Anotações']]
   let aba = $state('cena')
   let ajuda = $state(false)
-  // avisos de pontos fora do balanceamento (marcas nas abas e no rodapé): dá para desligar; fica salvo neste navegador
-  const CHAVE_AVISOS = 'fichas-assimilacao:avisos-balanceamento'
-  let avisos = $state(localStorage.getItem(CHAVE_AVISOS) !== 'desligados')
   const mudarAvisos = (v) => {
     avisos = v
     localStorage.setItem(CHAVE_AVISOS, v ? 'ligados' : 'desligados')
@@ -328,12 +326,12 @@
           <button type="button" role="tab" aria-selected={aba === k} class:atual={aba === k} onclick={() => (aba = k)}>
             {rotulo}
             {#if contagem[k] !== undefined}<span class="qtd">{contagem[k]}</span>{/if}
-            {#if avisos && ps.length}<span class="alerta" class:erro={ps.some((p) => p.tipo === 'erro')} title="{ps.length} ponto(s) fora do livro">!</span>{/if}
+            {#if ps.length}<span class="alerta" class:erro={ps.some((p) => p.tipo === 'erro')} title="{ps.length} ponto(s) fora do livro">!</span>{/if}
           </button>
         {/each}
       </div>
       <button type="button" class="ajuda-botao" aria-pressed={ajuda} aria-expanded={ajuda} onclick={() => (ajuda = !ajuda)}>
-        ? Ajuda de balanceamento{#if avisos && problemas.length} <span class="alerta" class:erro={erros}>{problemas.length}</span>{/if}
+        ? Ajuda de balanceamento{#if problemas.length} <span class="alerta" class:erro={erros}>{problemas.length}</span>{/if}
       </button>
     </div>
 
@@ -347,7 +345,7 @@
         </div>
         <label class="avisos">
           <input type="checkbox" checked={avisos} onchange={(e) => mudarAvisos(e.currentTarget.checked)} />
-          Avisar pontos fora do balanceamento (marcas nas abas e no botão Salvar)
+          Avisar pontos fora do balanceamento (nas abas, nos campos, ao lado do Salvar e na lista de Conflitos)
         </label>
         {#if problemas.length}
           <p class="resumo">
@@ -362,7 +360,7 @@
               </li>
             {/each}
           </ul>
-        {:else}
+        {:else if avisos}
           <p class="tudo-certo">✓ Dentro do balanceamento do livro para {NIVEIS[c.nivel]?.nome} com {nCena} Infectado(s) (págs. 206 a 209).</p>
         {/if}
         <h3>Valores indicados para {nv.nome} com {nCena} Infectado(s)</h3>
@@ -374,7 +372,7 @@
           <li>O Conflito e cada Ameaça precisam de uma ativação paga só com Sucessos e outra só com Pressões <span class="pag">pág. 207</span></li>
           <li>Toda ativação precisa de algum custo <span class="pag">pág. 203</span></li>
         </ul>
-        <p class="fraco dica">Os pontos fora do livro também aparecem marcados dentro de cada aba enquanto esta ajuda estiver aberta.</p>
+        {#if avisos}<p class="fraco dica">Os pontos fora do livro também aparecem marcados dentro de cada aba enquanto esta ajuda estiver aberta.</p>{/if}
       </section>
     {/if}
 
@@ -500,7 +498,7 @@
       {#if id !== 'novo'}<button type="button" class="secundario" onclick={cancelarEdicao}>Cancelar</button>{/if}
       <button type="button" class="perigo" onclick={apagar}>Apagar</button>
       {#if mudou}<small class="pendente">Alterações não salvas</small>{/if}
-      {#if avisos && problemas.length}<button type="button" class="fora" onclick={() => (ajuda = true)}>{erros ? '✖' : '⚠'} {problemas.length} ponto(s) fora do livro: ver ajuda</button>{/if}
+      {#if problemas.length}<button type="button" class="fora" onclick={() => (ajuda = true)}>{erros ? '✖' : '⚠'} {problemas.length} ponto(s) fora do livro: ver ajuda</button>{/if}
       {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
     </div>
   </form>

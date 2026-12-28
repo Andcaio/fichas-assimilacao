@@ -350,3 +350,14 @@ test('objetivo concluído desativa ou ativa ativações e condicionantes', () =>
   assert.ok(liberada(c, perc) && vale(c, co))
   assert.equal(concluido({ sucessos: 0, porInfectado: 0, progresso: 0 }, 1), false, 'objetivo sem custo não conclui sozinho')
 })
+
+import { somarPonto } from './conflito.js'
+
+test('dados físicos: soma e tira pontos soltos à mão, sem passar de zero', () => {
+  const el = {}
+  assert.equal(somarPonto(el, 'B', -1), false)
+  somarPonto(el, 'B', 1)
+  somarPonto(el, 'A', 1)
+  somarPonto(el, 'A', -1)
+  assert.deepEqual(el.pontos, { A: 0, B: 1, C: 0 })
+})

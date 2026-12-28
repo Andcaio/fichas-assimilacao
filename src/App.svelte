@@ -38,6 +38,10 @@
     aoMudarSessao((s) => (usuario = s?.user ?? false))
     setInterval(conferirInatividade, 60_000)
   }
+  // precisou logar (link, aba antiga ou inatividade): depois de entrar, começa pelo Início
+  $effect(() => {
+    if (usuario === false) history.replaceState(null, '', '#/')
+  })
   // entrou agora pela tela de login: o tempo começa do zero
   function entrou() {
     localStorage.setItem(ULTIMO_USO, Date.now())

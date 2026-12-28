@@ -3,7 +3,7 @@
   import { mostrar } from './tela.svelte.js'
   import Texto from './Texto.svelte'
   import * as banco from './banco.js'
-  import { rolarElemento, investir, devolver, completa, falta, zerar, marcar, disparar as dispararAt, acionar, liberada, vale, acharAtivacao, acharObjetivo, custoObjetivo, etapasDaVez, quandoTexto, trocado, pressoesDaRolagem, usarPressoes, porObjetivo, concluido } from './conflito.js'
+  import { rolarElemento, somarPonto, investir, devolver, completa, falta, zerar, marcar, disparar as dispararAt, acionar, liberada, vale, acharAtivacao, acharObjetivo, custoObjetivo, etapasDaVez, quandoTexto, trocado, pressoesDaRolagem, usarPressoes, porObjetivo, concluido } from './conflito.js'
 
   // Modo de ativação: rola os dados do Conflito e de cada Ameaça e investe os pontos nas ativações.
   // infectados = quantos estão na cena (para os Sucessos dos objetivos); onmudou = salvar
@@ -222,8 +222,14 @@
     {/if}
     <p class="pontos" class:sobra={soltos(el) > 0}>
       Pontos para investir:
-      {#each TIPOS as k}<span class="ponto">{@render icone(k)} {el.pontos?.[k] || 0}</span>{/each}
-      {#if soltos(el) > 0}<small>clique nos custos abaixo para investir</small>{/if}
+      {#each TIPOS as k}
+        <span class="ponto contador">
+          <button onclick={() => feito(somarPonto(el, k, -1))} disabled={!el.pontos?.[k]} aria-label="Tirar 1 {NOME[k]} de {quem}">−</button>
+          {@render icone(k)} {el.pontos?.[k] || 0}
+          <button onclick={() => feito(somarPonto(el, k, 1))} aria-label="Somar 1 {NOME[k]} em {quem}">+</button>
+        </span>
+      {/each}
+      {#if soltos(el) > 0}<small>clique nos custos abaixo para investir</small>{:else}<small>rolou dados físicos? some os pontos com +</small>{/if}
     </p>
 
     <div class="ativacoes">
