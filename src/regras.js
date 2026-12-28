@@ -588,8 +588,10 @@ export const pressoesInoportunas = (f) =>
   Math.max(0, inoportunas(f).reduce((soma, m) => soma + m.restantes, 0) - (f.pressoesAnuladas || 0))
 
 // Chegar a 10, somando as Pressões do teste em andamento, perde o Infectado para sempre: ele passa ao Assimilador (pág. 124)
-export const totalPressoes = (f) => pressoesInoportunas(f) + (f.mutacao?.pontos.C ?? 0)
+export const totalPressoes = (f) => f.perdeu || pressoesInoportunas(f) + (f.mutacao?.pontos.C ?? 0)
 export const perdido = (f) => totalPressoes(f) >= 10
+// a cena acabou sem Clareza de Propósito: guarda o total, para a perda não sumir com os pontos do teste
+export const confirmarPerda = (f) => (f.perdeu = totalPressoes(f))
 
 // Clareza de Propósito: anula 1 Pressão da mutação escolhida; sem Pressões, ela sai da ficha
 export function anularPressao(f, linha) {
@@ -649,6 +651,7 @@ export const novaFicha = () => ({
   inventario: Array(10).fill(false),
   pacote: '',
   notas: '',
+  perdeu: 0, // Pressões com que se perdeu para a Assimilação, depois de confirmado
   xpJogo: 0 // Experiência ganha nas sessões, somada aos 7 da criação
 })
 

@@ -12,7 +12,7 @@
   import OpcoesDados from './OpcoesDados.svelte'
   import { lembrar } from './recentes.js'
   import { novaFicha, atualizar, encerrarCriacao, INSTINTOS, perdido } from './regras.js'
-  import { temBanco, baixar, enviar, apagar, paraBanco, mesclar, campanhas, enviarRolagem, nomeDe, traduzir, canalDados } from './banco.js'
+  import { temBanco, baixar, enviar, apagar, paraBanco, mesclar, campanhas, escolherFicha, enviarRolagem, nomeDe, traduzir, canalDados } from './banco.js'
 
   // usuario = conta logada (null sem banco). Cada conta tem a sua cópia local, para quem divide o
   // computador não ver nem enviar as fichas do outro.
@@ -104,10 +104,16 @@
   const timers = new Map()
 
   async function sincronizar() {
-    if (!temBanco || aberta >= 0) return // com uma ficha aberta, não troca ela por baixo de quem está usando
+    // com uma ficha aberta, não troca ela por baixo de quem está usando; a 1ª vez precisa rodar, senão
+    // quem abre o site direto na ficha nunca envia nada
+    const primeira = !sincronizou
+    if (!temBanco || (aberta >= 0 && !primeira)) return
+    const usando = fichas[aberta] && { id: fichas[aberta].id, json: JSON.stringify(fichas[aberta]) }
     try {
       const remotas = (await baixar(usuario.id)).map(atualizar)
-      if (aberta >= 0) return
+      if (aberta >= 0 && !primeira) return
+      // mexeu na ficha enquanto o banco respondia: vale a daqui
+      if (usando && JSON.stringify(fichas.find((f) => f.id === usando.id)) !== usando.json) pendentes.add(usando.id), guardarPendentes()
       for (const r of remotas) enviadas.set(r.id, JSON.stringify(paraBanco(r)))
       fichas = mesclar($state.snapshot(fichas), remotas, pendentes)
       estadoBanco = 'ok'
@@ -140,6 +146,11 @@
         await enviar(JSON.parse(json))
         enviadas.set(id, json)
         const f = fichas.find((x) => x.id === id)
+        // criada para uma campanha: entra nela no lugar da ficha anterior, agora que o banco já a tem
+        if (f?.paraMesa) {
+          await escolherFicha(f.paraMesa, usuario.id, id)
+          delete f.paraMesa
+        }
         if (f) f.nuvem = true
         if (!f || JSON.stringify(paraBanco(f)) === json) pendentes.delete(id), guardarPendentes()
         estadoBanco = 'ok'
@@ -151,8 +162,10 @@
     }, 800))
   }
 
-  function criar() {
+  const criar = () => criarPara('')
+  function criarPara(campanha) {
     const f = novaFicha()
+    if (campanha) f.paraMesa = campanha
     fichas.push(f)
     location.hash = '/' + f.id
   }
@@ -268,13 +281,13 @@
   {#if fichas[aberta].escrita}
     <Escrita bind:ficha={fichas[aberta]} />
   {:else}
-    <Painel bind:ficha={fichas[aberta]} editando={!painel} onenviar={mesa ? enviarAoChat : null} mesa={mesa?.nome} />
+    <Painel bind:ficha={fichas[aberta]} editando={!painel} onenviar={mesa ? enviarAoChat : null} mesa={mesa?.nome} trocar={mesa ? `#/campanhas/${mesa.id}` : ''} />
   {/if}
   {#if chatAberto && mesa}<ChatMesa campanha={mesa} nick={nomeDe(usuario)} personagem={fichas[aberta]?.nome} onfechar={() => (chatAberto = false)} />{/if}
 {:else if usuario && id.startsWith('campanhas')}
   <!-- lendo a ficha de um jogador (campanhas/<id>/<ficha>), a tela tem a barra dela -->
   <Topo rota={id} {usuario} {onsair} oncriar={criar} />
-  <Campanhas {usuario} {fichas} rota={id} />
+  <Campanhas {usuario} {fichas} rota={id} oncriar={criarPara} />
 {:else if usuario && id === 'perfil'}
   <Topo rota={id} {usuario} {onsair} oncriar={criar} />
   <Perfil {usuario} {onsair} chave={CHAVE} />

@@ -19,7 +19,8 @@
   // salva = modo de jogo (rolagem, Saúde, pontos do Cabo de Guerra e Anotações);
   // editando = o mesmo painel com todos os campos abertos, dentro dos limites do livro
   // onenviar(rolagem) manda a rolagem ao chat da campanha (mesa = nome dela); sem campanha, não aparece
-  let { ficha = $bindable(), editando = false, onenviar = null, mesa = '', mestre = false } = $props()
+  let { ficha = $bindable(), editando = false, onenviar = null, mesa = '', mestre = false, trocar = '' } = $props()
+  // trocar = página da campanha, onde o jogador põe outro personagem no lugar do perdido
   // Infectado perdido: o jogador só vê a ficha; o Assimilador (mestre) segue rolando. Editar continua aberto, para corrigir enganos
   const perdeu = $derived(perdido(ficha))
   const travado = $derived(perdeu && !mestre && !editando)
@@ -352,8 +353,12 @@
         As Pressões chegaram a {totalPressoes(ficha)}.
         {#if mestre}O jogador perdeu o controle: este personagem agora é seu, e você decide o destino dele (pág. 124).
         {:else}Você não controla mais este personagem: ele agora é do Assimilador, que decide o destino dele (pág. 124).{/if}
-        {#if pressoes < 10 && !ficha.mutacao?.cartas}Só uma Clareza de Propósito antes do fim da cena evita a perda (aba Assimilações).{/if}
+        {#if !ficha.perdeu && pressoes < 10 && ficha.mutacao && !ficha.mutacao.cartas}Só uma Clareza de Propósito antes do fim da cena evita a perda.{/if}
+        {#if travado}{ficha.mutacao && !ficha.perdeu ? 'Resolva na aba Assimilações.' : trocar ? 'Para continuar jogando, ponha outro personagem no lugar dele.' : ''}{/if}
       </p>
+      {#if travado && ficha.mutacao && !ficha.perdeu}<button class="assimilada" onclick={abrirMutacao}>Ir para a aba Assimilações</button>{/if}
+      {#if travado && trocar && (ficha.perdeu || !ficha.mutacao)}<a class="assimilada" href={trocar}>Trocar de personagem em {mesa}</a>{/if}
+      {#if editando && ficha.perdeu}<button class="assimilada" onclick={() => (ficha.perdeu = 0)}>Confirmou por engano? Desfazer a perda</button>{/if}
     </section>
   {/if}
   <!-- coluna 1: quem é, Instintos e recursos -->
@@ -580,7 +585,7 @@
         </div>
       {/each}
     {:else if aba === 'Assimilações'}
-      {#if ficha.mutacao}<Mutacao bind:ficha {travado} />{/if}
+      {#if ficha.mutacao && !(travado && ficha.perdeu)}<Mutacao bind:ficha {travado} />{/if}
       {@render contadorPressoes()}
       {#if temAssimilacao}
         <button class="detalhes" aria-pressed={detalhes} onclick={() => (detalhes = !detalhes)}>
@@ -867,6 +872,11 @@
     border-radius: 6px;
     background: color-mix(in srgb, var(--perigo) 14%, var(--fundo));
     text-align: center;
+  }
+  .aviso-perda a {
+    display: block;
+    box-sizing: border-box;
+    text-decoration: none;
   }
   .aviso-perda h2 {
     font-size: 1.7rem;

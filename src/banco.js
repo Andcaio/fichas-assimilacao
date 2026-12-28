@@ -102,6 +102,10 @@ export const personagens = async (campanha) => ok(await supabase.rpc('personagen
 // fichas que o mestre pode ler (as escolhidas na mesa dele)
 export const fichasDaMesa = async (ids) =>
   ids.length ? ok(await supabase.from('fichas').select('dados').in('id', ids)).map((l) => l.dados) : []
+// só o que o painel do grupo mostra: ele busca de novo sozinho, e o retrato pesaria
+const ESTADO = ['nome', 'ocupacao', 'instintos', 'dano', 'tratamento', 'ass', 'det', 'assPontos', 'assimilar', 'mutacao', 'assimilacoes', 'anuladas', 'pressoesAnuladas', 'perdeu', 'origensUsadas']
+export const estadoDaMesa = async (ids) =>
+  ids.length ? ok(await supabase.from('fichas').select(['id', ...ESTADO.map((c) => `${c}:dados->${c}`)].join()).in('id', ids)) : []
 
 // mensagens do Supabase em português
 const ERROS = [

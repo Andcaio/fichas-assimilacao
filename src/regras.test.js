@@ -369,7 +369,7 @@ test('processo de mutação: sem símbolos não abre; Clareza anula as Pressões
   assert.equal(new Set(f.mutacao.cartas.map(String)).size, 13)
 })
 
-import { perdido, totalPressoes } from './regras.js'
+import { perdido, totalPressoes, confirmarPerda } from './regras.js'
 
 test('10 Pressões (Inoportunas + teste em andamento) perdem o Infectado; Clareza antes do repouso evita', () => {
   const f = novaFicha()
@@ -423,4 +423,13 @@ test('penalidade tira Sucessos dos dados mantidos; Adaptação gasta sai da cont
   assert.deepEqual(contarMantidos(dados, [0, 1]), { A: 3, B: 2, C: 2 })
   assert.deepEqual(contarMantidos(dados, [0], { penalidade: 3 }), { A: 0, B: 0, C: 1 })
   assert.deepEqual(contarMantidos(dados, [1], { adaptou: 1 }), { A: 1, B: 1, C: 1 })
+})
+
+test('perda confirmada continua valendo sem os pontos do teste', () => {
+  const f = { ...novaFicha(), mutacao: { pontos: { A: 1, B: 0, C: 11 }, cartas: null, feitas: [] } }
+  confirmarPerda(f)
+  f.mutacao = null
+  assert.deepEqual([totalPressoes(f), perdido(f)], [11, true])
+  f.perdeu = 0 // desfeita no Editar
+  assert.equal(perdido(f), false)
 })

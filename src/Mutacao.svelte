@@ -2,12 +2,12 @@
   import { confirmar } from './aviso.svelte.js'
   import {
     ASSIMILACOES, NAIPES, descreverCusto, puxarCartas, cartasPuxadas, adquirirMutacao, desfazerMutacao,
-    anularPressoesTeste, pressoesInoportunas, perdido
+    anularPressoesTeste, pressoesInoportunas, perdido, confirmarPerda
   } from './regras.js'
 
   // Processo de mutação depois do Teste de Assimilação (pág. 124): os pontos esperam o repouso,
   // cada um puxa uma carta, e as mutações são pagas com eles. Só aparece com ficha.mutacao.
-  // travado = Infectado perdido na mão do jogador: só resta a Clareza de Propósito
+  // travado = Infectado perdido na mão do jogador: só resta a Clareza de Propósito ou confirmar a perda
   let { ficha = $bindable(), travado = false } = $props()
   const TIPOS = [['A', 'sucesso', 'Sucessos', '♥'], ['B', 'adaptacao', 'Adaptações', '♦'], ['C', 'pressao', 'Pressões', '♠']]
   const ICONE = Object.fromEntries(TIPOS.map(([l, icone]) => [l, icone]))
@@ -25,7 +25,11 @@
   }
   async function concluir() {
     if (cabe && !(await confirmar('Ainda há pontos', 'Eles podem comprar mutações, e o livro pede para gastar todos (pág. 124).', { sim: 'Concluir assim mesmo', nao: 'Voltar' }))) return
+    if (perdido(ficha)) confirmarPerda(ficha) // concluir gasta os pontos, mas não desfaz a perda
     ficha.mutacao = null
+  }
+  async function perder() {
+    if (await confirmar('Confirmar a perda?', `A cena acabou sem Clareza de Propósito. ${ficha.nome || 'O Infectado'} passa de vez para o Assimilador.`, { sim: 'Confirmar a perda', perigo: true })) confirmarPerda(ficha)
   }
 </script>
 
@@ -47,6 +51,10 @@
     <p class="perdido">
       Inoportunas + Pressões do teste = {antes + m.pontos.C}: chegou a 10, e o Infectado se perde para a Assimilação (pág. 124).
     </p>
+    {#if travado}
+      <p>{semSalvacao || m.cartas ? 'A Clareza de Propósito não evita mais a perda.' : 'Teve Clareza de Propósito antes do fim da cena? Anule as Pressões. Se a cena acabou sem ela, confirme a perda.'}</p>
+      <div class="acoes"><button class="perder" onclick={perder}>A cena acabou: confirmar a perda</button></div>
+    {/if}
   {/if}
 
   {#if !m.cartas}
@@ -111,6 +119,10 @@
 </section>
 
 <style>
+  .acoes .perder {
+    border-color: var(--perigo);
+    color: var(--perigo);
+  }
   .mutacao {
     display: grid;
     gap: 10px;

@@ -6,10 +6,14 @@
 
   // Tela de uma campanha: capa, nome e descrição no alto; abaixo, os personagens com o nick do dono.
   // minhas = fichas desta conta que podem ir para a mesa; onmudou = recarregar a lista de campanhas
-  let { campanha, usuario, minhas, onmudou } = $props()
+  // oncriar(id) = cria uma ficha que entra nesta campanha ao salvar
+  let { campanha, usuario, minhas, onmudou, oncriar } = $props()
   const eu = usuario.id
   const souMestre = $derived(campanha.mestre === eu)
   const minhaVaga = $derived(campanha.campanha_jogadores.find((j) => j.jogador === eu))
+
+  const minhaFicha = $derived(minhas.find((f) => f.id === minhaVaga?.ficha))
+  const euPerdi = $derived(!!minhaFicha && perdido(minhaFicha))
 
   let gente = $state(null) // personagens_da_mesa: jogador, nick, ficha, nome, ocupacao, foto
   let erro = $state('')
@@ -62,7 +66,17 @@
     onmudou()
   }
 
-  async function trocarFicha(ficha) {
+  // o Assimilador só lê a ficha que está na mesa: depois da troca, ele não a copia mais
+  const podeSair = () =>
+    !euPerdi ||
+    confirmar('Trocar de personagem?', `${minhaFicha.nome || 'O Infectado'} sai desta campanha, e o Assimilador deixa de ver a ficha. Se ele quiser ficar com o personagem, precisa usar "Virar NPC" antes.`, { sim: 'Trocar' })
+  async function criarNovo() {
+    if (await podeSair()) oncriar(campanha.id)
+  }
+  async function trocarFicha(campo) {
+    const ficha = campo.value
+    campo.value = minhaVaga.ficha ?? '' // volta sozinho se cancelar ou falhar
+    if (!(await podeSair())) return
     if ((await fazer(() => banco.escolherFicha(campanha.id, eu, ficha))) !== undefined) onmudou()
   }
   async function tirar(j) {
@@ -146,13 +160,23 @@
     <label class="minha">
       Sua ficha nesta campanha
       <span class="minha-linha">
-        <select class="campo" value={minhaVaga.ficha ?? ''} onchange={(e) => trocarFicha(e.currentTarget.value)} disabled={ocupado}>
+        <select class="campo" value={minhaVaga.ficha ?? ''} onchange={(e) => trocarFicha(e.currentTarget)} disabled={ocupado}>
           <option value="">— nenhuma —</option>
           {#each minhas as f (f.id)}<option value={f.id}>{f.nome || 'Sem nome'}</option>{/each}
         </select>
         {#if minhaVaga.ficha}<a class="principal abrir" href="#/{minhaVaga.ficha}">Abrir minha ficha</a>{/if}
       </span>
     </label>
+    {#if euPerdi || !minhaVaga.ficha}
+      <div class="trocar" class:perdi={euPerdi}>
+        <p>
+          {#if euPerdi}<b>{minhaFicha.nome || 'O seu Infectado'} se perdeu para a Assimilação.</b> Ponha outro personagem no lugar: crie um novo ou escolha uma ficha acima.
+          {:else}Você está sem personagem nesta campanha. Crie um novo ou escolha uma ficha acima.{/if}
+        </p>
+        <button class="principal" onclick={criarNovo} disabled={ocupado}>Criar novo Infectado</button>
+        <small class="fraco">Ele entra na campanha sozinho quando você salvar a ficha.</small>
+      </div>
+    {/if}
   {/if}
   {#if gente === null}
     <p class="fraco">Carregando…</p>
@@ -200,6 +224,22 @@
 {/if}
 
 <style>
+  .trocar {
+    max-width: 480px;
+    padding: 12px 14px;
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+    border: 1px solid var(--borda);
+    border-radius: 6px;
+    background: var(--fundo-2);
+  }
+  .trocar.perdi {
+    border-color: var(--perigo);
+  }
+  .trocar p {
+    margin: 0;
+  }
   .minha-linha {
     display: flex;
     flex-wrap: wrap;
