@@ -4,7 +4,10 @@
 
   // Painel do grupo (só o Assimilador): Saúde, Determinação, Assimilação e Pressões de todos os Infectados da mesa.
   // Só leitura; busca de novo a cada 15 s com a aba à vista
-  let { campanha } = $props()
+  // resumo = versão da tela de Conflito: só Saúde, Determinação e os avisos graves, e dá para fechar
+  let { campanha, resumo = false } = $props()
+  const CHAVE_ABERTO = 'fichas-assimilacao:grupo-conflito'
+  let aberto = $state(localStorage.getItem(CHAVE_ABERTO) !== 'fechado')
   const NIVEIS = ['Sem Saúde', 'Incapacitação', 'Debilitação', 'Ferimentos', 'Laceração', 'Escoriação', 'Saudável']
 
   const chave = $derived(campanha.campanha_jogadores.map((j) => j.ficha).filter(Boolean).join(' ')) // só muda se a mesa mudar
@@ -29,7 +32,7 @@
       )
     const seVisivel = () => document.hidden || buscar()
     buscar()
-    banco.personagens(id).then((p) => vale && (gente = p), () => {}) // falhou: só fica sem o retrato
+    if (!resumo) banco.personagens(id).then((p) => vale && (gente = p), () => {}) // falhou: só fica sem o retrato
     const relogio = setInterval(seVisivel, 15000)
     document.addEventListener('visibilitychange', seVisivel)
     return () => {
@@ -60,35 +63,31 @@
     ].filter(Boolean)
     return {
       nivel,
-      avisos,
+      avisos: resumo ? avisos.filter(([tipo, texto]) => tipo === 'grave' || texto.startsWith('−')) : avisos,
       medidas: [
         ['Saúde', 'saude', nivel ? max - f.dano[6 - nivel] : 0, max, `Nível ${nivel} · ${NIVEIS[nivel]}`],
         ['Determinação', 'det', f.det ?? 0, 10 - ass, `Nível ${10 - ass}`],
         ['Assimilação', 'ass', f.assPontos ?? ass, ass, `Nível ${ass}`],
         ['Pressões', 'pressao', pressoes, 10, 'com 10, o Infectado se perde']
-      ]
+      ].slice(0, resumo ? 2 : 4)
     }
   }
 </script>
 
-<section class="cartao">
-  <div class="topo">
-    <h2>Estado do grupo</h2>
-    {#if hora}<small class="fraco">Atualizado às {hora}</small>{/if}
-  </div>
+{#snippet corpo()}
   {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
   {#if !fichas}
     {#if !erro}<p class="fraco">Carregando…</p>{/if}
   {:else}
-    <div class="grupo">
+    <div class="grupo" class:resumo>
       {#each campanha.campanha_jogadores as j (j.jogador)}
         {@const f = fichas.find((x) => x.id === j.ficha)}
         {@const foto = gente.find((p) => p.jogador === j.jogador)?.foto}
         <article aria-label={f?.nome || 'Sem Infectado'}>
           <header>
-            <span class="retrato" aria-hidden="true">{#if f && foto}<img src={foto} alt="" />{:else}{(f?.nome || '?').trim()[0]}{/if}</span>
+            {#if !resumo}<span class="retrato" aria-hidden="true">{#if f && foto}<img src={foto} alt="" />{:else}{(f?.nome || '?').trim()[0]}{/if}</span>{/if}
             <div>
-              {#if f}<a href="#/campanhas/{campanha.id}/{f.id}">{f.nome || 'Sem nome'}</a>{:else}<strong>Sem Infectado</strong>{/if}
+              {#if f}<a href="#/campanhas/{campanha.id}/{f.id}" target={resumo ? '_blank' : null} title={resumo ? 'Abre a ficha em outra aba' : null}>{f.nome || 'Sem nome'}</a>{:else}<strong>Sem Infectado</strong>{/if}
               <small>@{j.nome || 'jogador'}{f?.ocupacao ? ` · ${f.ocupacao}` : ''}</small>
             </div>
           </header>
@@ -114,9 +113,24 @@
         <p class="fraco">Ninguém entrou ainda. Na aba Campanha, use Convidar para passar o código.</p>
       {/each}
     </div>
-    <p class="fraco">Atualiza sozinho a cada 15 segundos. O que o jogador muda no Editar só aparece depois que ele salva.</p>
+    <p class="fraco">Atualiza sozinho a cada 15 segundos.{resumo ? '' : ' O que o jogador muda no Editar só aparece depois que ele salva.'}</p>
   {/if}
-</section>
+{/snippet}
+
+{#if resumo}
+  <details class="cartao" bind:open={aberto} ontoggle={(e) => localStorage.setItem(CHAVE_ABERTO, e.currentTarget.open ? 'aberto' : 'fechado')}>
+    <summary><h2>Estado do grupo</h2> {#if hora}<small class="fraco">às {hora}</small>{/if}</summary>
+    {@render corpo()}
+  </details>
+{:else}
+  <section class="cartao">
+    <div class="topo">
+      <h2>Estado do grupo</h2>
+      {#if hora}<small class="fraco">Atualizado às {hora}</small>{/if}
+    </div>
+    {@render corpo()}
+  </section>
+{/if}
 
 <style>
   .topo {
@@ -130,6 +144,31 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
     gap: 10px;
+  }
+  .grupo.resumo {
+    margin-top: 10px;
+    grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  }
+  .resumo article {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  summary {
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary h2 {
+    display: inline;
+  }
+  summary h2::after {
+    content: ' ▾';
+    color: var(--apagado);
+  }
+  details:not([open]) summary h2::after {
+    content: ' ▸';
   }
   article {
     min-width: 0;

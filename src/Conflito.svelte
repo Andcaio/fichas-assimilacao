@@ -3,6 +3,7 @@
   import { tick } from 'svelte'
   import * as banco from './banco.js'
   import ConflitoJogo from './ConflitoJogo.svelte'
+  import Grupo from './Grupo.svelte'
   import CampoTexto from './CampoTexto.svelte'
   import { completar, todasAtivacoes, novaEtapa, novoConflito, novoObjetivo, novaAtivacao, novaAmeaca, novaCondicionante, valorDados, valorTotal, balanceamento, avisosLigados, CHAVE_AVISOS, NIVEIS, novoAoConcluir } from './conflito.js'
 
@@ -316,6 +317,7 @@
 {:else if c === false}
   <p class="fraco">Esse Conflito não existe mais.</p>
 {:else if modo === 'jogo'}
+  <Grupo {campanha} resumo />
   <ConflitoJogo bind:c infectados={nCena} onmudou={guardar} {enviar} mesa={campanha.nome} campanha={campanha.id} mestre={campanha.mestre} />
   {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
 {:else}
