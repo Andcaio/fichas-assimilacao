@@ -156,6 +156,31 @@ export const PACOTES = {
   Selvagem: [['Faca de osso', 1], ['Lança', 1], ['Pintura ritualística', 1], ['Rede de dormir', 1], ['Rede de pesca', 1]],
   Sobrevivente: [['Corda (15 metros)', 1], ['Faca', 1], ['Machado', 2], ['Pederneira', 2], ['Saco de dormir', 2]]
 }
+
+// Artefatos (págs. 96 a 98): [nome, Escassez, efeito resumido, o que muda no item].
+// resistencia = Pressões a mais (Durável) ou a menos (Frágil) para cair um nível; extra = espaços que dá à mochila (Espaçoso); usos = quantos restam (sem ele, o item não se gasta)
+export const ARTEFATOS = [
+  ['Taco de beisebol com pregos', 0, 'Improvisado: −1 Sucesso ao usar; 1 Adaptação cancela isso. Letal: 1× por dia, troque Adaptações por Sucessos.'],
+  ['Escudo de tampa de barril', 0, 'Protetivo: 1× por cena, evite perder 1 de Saúde. Frágil: gasta-se com 1 Pressão a menos.', { resistencia: -1 }],
+  ['Barras de nutrientes especiais', 1, 'Restaurador: cada uso alimenta 1 pessoa por um dia e dá +1 de Saúde na próxima recuperação. Não acumula no mesmo dia.', { usos: 6 }],
+  ['Escudo antitumulto', 1, 'Protetivo: 1× por cena, evite perder 1 de Saúde.'],
+  ['Faca de combate', 1, 'Ágil: no ataque, use Reação no lugar de Potência.'],
+  ['Machado de guerra', 1, 'Letal: 1× por dia, troque Adaptações por Sucessos no teste.'],
+  ['Cota de malha longa', 2, 'Armadura: 3× por combate, evite perder 1 de Saúde. Pesado: −1 Sucesso em movimento e furtividade.', { espacos: 2 }],
+  ['Lanterna', 2, 'Iluminador: 6 m por nível de Qualidade (18 m no Padrão). Discreto: não ocupa espaço nem é notada enquanto guardada.', { espacos: 0 }],
+  ['Mochila de acampamento', 2, 'Espaçoso: a mochila passa de 6 para 10 espaços.', { espacos: 0, extra: 4 }],
+  ['Caneta de adrenalina', 3, 'Adrenalina: +6 de Saúde até o próximo repouso. Repetir no mesmo dia pede Resolução + Atletismo: +6 ou −8. No repouso, −1 de Determinação por uso.', { usos: 6 }],
+  ['Colete tático', 3, 'Armadura: 3× por combate, evite perder 1 de Saúde.'],
+  ['Escudo tático', 3, 'Protetivo: 1× por cena, evite perder 1 de Saúde. Durável: aguenta 1 Pressão a mais.', { resistencia: 1 }],
+  ['Katana', 3, 'Ágil: no ataque, use Reação no lugar de Potência. Eficiente: 1× por dia, troque 1d6 por 1d10.'],
+  ['Kit de primeiros socorros', 3, 'Medicinal: cancela até 2 Pressões num teste de tratamento com Medicina.', { usos: 1 }],
+  ['Revólver', 3, 'Precisa de munição. Letal: 1× por dia, troque Adaptações por Sucessos. Eficiente: 1× por dia, troque 1d6 por 1d10.'],
+  ['Granada', 4, 'Explosivo: atinge uma área, destrói estruturas e causa 4d10 de dano em todos nela.', { usos: 1 }],
+  ['Lança-chamas', 4, 'Inflamável: gaste 1 nível de Qualidade para incendiar uma área. 3d10 de dano; quem não investir 1 Sucesso e 1 Adaptação sofre mais 2d10 no fim do turno.'],
+  ['Mala de médico de combate', 4, 'Medicinal: cada uso cancela 1 Pressão num teste de tratamento; por teste, até a sua Medicina.', { usos: 6 }]
+]
+export const novoArtefato = ([nome, escassez, nota, campos]) => novoItem(nome, { escassez, nota, ...campos })
+
 export const itensDoPacote = (nome) => PACOTES[nome].map(([item]) => item).join(', ')
 
 // Assimilações (Livro Base, cap. 4): cada naipe do baralho é uma categoria (pág. 123–124).
@@ -622,10 +647,14 @@ export const novoItem = (nome = '', campos = {}) => ({
 })
 export const espacosUsados = (f, onde) => somar(f.itens.filter((x) => x.onde === onde).map((x) => x.espacos))
 
+export const capacidade = (f, onde) =>
+  LUGARES.find(([k]) => k === onde)[2] + (onde === 'mochila' ? somar(f.itens.map((x) => (x.qualidade ? x.extra : 0))) : 0)
+
+export const pressoesParaCair = (item) => Math.max(1, item.qualidade + (item.resistencia ?? 0))
 // a Qualidade cai quando as Pressões investidas chegam ao nível dela: 3 no Padrão, 1 no Defeituoso
 export function desgastar(item) {
   if (!item.qualidade) return
-  if (++item.desgaste < item.qualidade) return
+  if (++item.desgaste < pressoesParaCair(item)) return
   mudarQualidade(item, item.qualidade - 1)
 }
 

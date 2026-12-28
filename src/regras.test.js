@@ -261,6 +261,18 @@ test('oficina: recuperar até a Qualidade que já teve; acima dela é melhoria',
   assert.deepEqual([passos, item.qualidade], [['Recuperar', 'Recuperar', 'Melhorar', 'Melhorar'], 6])
 })
 
+test('Artefatos: mochila maior e resistência ao desgaste', () => {
+  const pegar = (nome) => novoArtefato(ARTEFATOS.find(([n]) => n === nome))
+  const f = novaFicha()
+  f.itens.push(pegar('Mochila de acampamento'))
+  assert.deepEqual([capacidade(f, 'mochila'), capacidade(f, 'corpo'), espacosUsados(f, 'mochila')], [10, 3, 0])
+  f.itens[0].qualidade = 0 // quebrada não ajuda
+  assert.equal(capacidade(f, 'mochila'), 6)
+  const ateQuebrar = (item) => { let n = 0; while (item.qualidade) desgastar(item), n++; return n }
+  assert.deepEqual(['Escudo antitumulto', 'Escudo tático', 'Escudo de tampa de barril'].map((n) => ateQuebrar(pegar(n))), [6, 9, 4])
+  for (const [, escassez, nota] of ARTEFATOS) assert.ok(escassez <= 4 && nota.length <= 200) // 200 = limite do campo Observação
+})
+
 test('ficha antiga: os quadradinhos do inventário viram itens', () => {
   const velha = (pacote, n) => ({ ...novaFicha(), itens: undefined, pacote, inventario: Array.from({ length: 10 }, (_, i) => i < n) })
   const f = atualizar(velha('Nômade', 7))
@@ -402,7 +414,7 @@ test('processo de mutação: sem símbolos não abre; Clareza anula as Pressões
   assert.equal(new Set(f.mutacao.cartas.map(String)).size, 13)
 })
 
-import { perdido, totalPressoes, confirmarPerda, novoItem, desgastar, mudarQualidade, oficina, espacosUsados, PACOTES } from './regras.js'
+import { perdido, totalPressoes, confirmarPerda, ARTEFATOS, novoArtefato, capacidade, novoItem, desgastar, mudarQualidade, oficina, espacosUsados, PACOTES } from './regras.js'
 
 test('10 Pressões (Inoportunas + teste em andamento) perdem o Infectado; Clareza antes do repouso evita', () => {
   const f = novaFicha()

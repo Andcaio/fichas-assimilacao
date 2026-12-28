@@ -1,6 +1,7 @@
 <script>
+  import { tick } from 'svelte'
   import { confirmar } from './aviso.svelte.js'
-  import { INSTINTOS, QUALIDADES, ESCASSEZ, LUGARES, novoItem, espacosUsados, desgastar, mudarQualidade, oficina } from './regras.js'
+  import { INSTINTOS, QUALIDADES, ESCASSEZ, LUGARES, ARTEFATOS, novoArtefato, novoItem, espacosUsados, capacidade, pressoesParaCair, desgastar, mudarQualidade, oficina } from './regras.js'
 
   // Equipamentos (págs. 94 e 95): nome, Qualidade, Escassez, onde está e quantos espaços ocupa.
   // onrolar(instinto) prepara a rolagem com Manufaturas; sem ele (editando), não aparece.
@@ -12,6 +13,13 @@
     const item = novoItem('', { onde })
     ficha.itens.push(item)
     aberto = item.id
+  }
+  let lista = $state(false) // lista de Artefatos aberta
+  function pegarArtefato(a) {
+    const item = novoArtefato(a)
+    ficha.itens.push(item)
+    lista = false
+    tick().then(() => document.getElementById('item-' + item.id)?.scrollIntoView({ block: 'center' }))
   }
   async function tirar(item) {
     if (item.nome.trim() && !(await confirmar('Tirar do inventário?', `"${item.nome}" sai da ficha.`, { sim: 'Tirar', perigo: true }))) return
@@ -73,7 +81,8 @@
   const focar = (campo) => campo.value || campo.focus() // item novo: já começa a digitar
 </script>
 
-{#each LUGARES as [onde, titulo, espacos, dica]}
+{#each LUGARES as [onde, titulo, , dica]}
+  {@const espacos = capacidade(ficha, onde)}
   {@const usados = espacosUsados(ficha, onde)}
   {@const outro = LUGARES.find(([k]) => k !== onde)}
   <section
@@ -88,10 +97,11 @@
     <div class="carga" aria-hidden="true">
       {#each { length: Math.max(espacos, usados) }, n}<i class:usado={n < usados} class:excesso={n >= espacos}></i>{/each}
     </div>
-    {#if usados > espacos}<p class="cheio">Passou do espaço: só com um item Espaçoso (pág. 98).</p>{/if}
+    {#if usados > espacos}<p class="cheio">Passou do espaço (pág. 94).</p>{/if}
     <ul>
       {#each ficha.itens.filter((x) => x.onde === onde) as item (item.id)}
         <li
+          id="item-{item.id}"
           class:quebrado={!item.qualidade}
           class:arrastando={arrastando === item.id}
           draggable={!travado && aberto !== item.id}
@@ -114,7 +124,7 @@
           <button class="resumo" aria-expanded={aberto === item.id} onclick={() => (aberto = aberto === item.id ? '' : item.id)}>
             <b>{item.nome.trim() || 'Item sem nome'}</b>
             <small>
-              {QUALIDADES[item.qualidade]} ({item.qualidade}) · {ESCASSEZ[item.escassez]} ({item.escassez}){item.desgaste ? ` · desgaste ${item.desgaste}/${item.qualidade}` : ''}{item.espacos !== 1 ? ` · ${item.espacos} espaços` : ''}
+              {QUALIDADES[item.qualidade]} ({item.qualidade}) · {ESCASSEZ[item.escassez]} ({item.escassez}){item.desgaste ? ` · desgaste ${item.desgaste}/${pressoesParaCair(item)}` : ''}{item.espacos !== 1 ? ` · ${item.espacos} espaços` : ''}{#if item.usos != null}{' · '}<span class:cheio={!item.usos}>{item.usos ? `${item.usos} uso${item.usos > 1 ? 's' : ''}` : 'sem usos'}</span>{/if}
             </small>
             {#if item.nota}<small class="nota">{item.nota}</small>{/if}
           </button>
@@ -147,15 +157,27 @@
                   <option value={2}>2 espaços (Pesado)</option>
                 </select>
               </label>
-              <label class="largo">Observação <input class="campo" maxlength="200" bind:value={item.nota} placeholder="Usos, munição, efeito do Artefato…" /></label>
+              <label>
+                Usos que restam
+                <input
+                  class="campo"
+                  type="number"
+                  min="0"
+                  max="99"
+                  placeholder="não conta"
+                  bind:value={() => item.usos ?? null, (v) => (item.usos = v == null ? null : Math.min(99, Math.max(0, Math.floor(v))))}
+                />
+              </label>
+              <label class="largo">Observação <input class="campo" maxlength="200" bind:value={item.nota} placeholder="Munição, efeito do Artefato…" /></label>
               <div class="largo linha botoes">
+                {#if item.usos != null}<button class="principal" disabled={!item.usos || !item.qualidade} onclick={() => item.usos--}>{item.usos ? 'Usar 1' : 'Acabou'}</button>{/if}
                 <button class="secundario" disabled={!item.qualidade} onclick={() => desgastar(item)}>+1 Pressão no item</button>
                 {#if item.desgaste}<button class="secundario" title="Para corrigir um clique errado" onclick={() => item.desgaste--}>−1 (engano)</button>{/if}
                 <button class="perigo" onclick={() => tirar(item)}>Tirar</button>
               </div>
               <small class="largo">
                 {#if !item.qualidade}Quebrado: não pode mais ser usado.
-                {:else}Com {item.qualidade === 1 ? '1 Pressão investida' : `${item.qualidade} Pressões investidas`} pelo Assimilador, cai um nível.{/if}
+                {:else}Com {pressoesParaCair(item) === 1 ? '1 Pressão investida' : `${pressoesParaCair(item)} Pressões investidas`} pelo Assimilador, cai um nível.{/if}
                 {#if item.qualidade > 3}Dá +1 Sucesso num teste com o item, até {item.qualidade - 3}× por sessão.{/if}
                 (pág. 95)
               </small>
@@ -195,6 +217,23 @@
     {#if !travado}<button class="mais" onclick={() => adicionar(onde)}>+ Item</button>{/if}
   </section>
 {/each}
+{#if !travado}
+  <details class="artefatos" bind:open={lista}>
+    <summary>+ Artefato do livro <small>págs. 96 e 97</small></summary>
+    <small>O Assimilador define até que Escassez vale. Clique para pôr na mochila.</small>
+    <ul>
+      {#each ARTEFATOS as a}
+        <li>
+          <button class="obra" onclick={() => pegarArtefato(a)}>
+            <b>{a[0]}</b>
+            <small>{ESCASSEZ[a[1]]} ({a[1]}){a[3]?.usos ? ` · ${a[3].usos} uso${a[3].usos > 1 ? 's' : ''}` : ''}</small>
+            <small class="nota">{a[2]}</small>
+          </button>
+        </li>
+      {/each}
+    </ul>
+  </details>
+{/if}
 
 <style>
   section {
@@ -310,7 +349,7 @@
   .resumo:hover b {
     color: var(--destaque);
   }
-  .resumo .nota {
+  .nota {
     color: var(--texto-2);
   }
   .campos {
@@ -350,7 +389,19 @@
     padding-top: 10px;
     border-top: 1px solid var(--borda);
   }
+  .artefatos {
+    margin-bottom: 14px;
+  }
+  summary {
+    padding: 8px;
+    cursor: pointer;
+    color: var(--destaque);
+  }
+  .artefatos li {
+    border: 0;
+  }
   .obra {
+    width: 100%;
     padding: 8px 12px;
     display: grid;
     gap: 2px;
