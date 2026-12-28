@@ -135,18 +135,28 @@ export const RESUMOS = {
     'Em Apoiar Aliado, cada Adaptação anula 2 Pressões do aliado; vezes por sessão = Influência.'
 }
 
-// Pacotes de equipamento inicial (Livro Base, pág. 90)
+// Equipamentos (Livro Base, págs. 94 e 95): o índice é o nível
+export const QUALIDADES = ['Quebrado', 'Defeituoso', 'Comprometido', 'Padrão', 'Reforçado', 'Superior', 'Obra-Prima']
+export const ESCASSEZ = ['Abundante', 'Corriqueiro', 'Comum', 'Incomum', 'Atípico', 'Raro', 'Quase Extinto']
+// [chave, nome, espaços, dica]
+export const LUGARES = [
+  ['corpo', 'No corpo', 3, 'fácil de sacar'],
+  ['mochila', 'Na mochila', 6, 'precisa tirar para usar']
+]
+
+// Pacotes de equipamento inicial (pág. 90): [item, Escassez]. O que a pág. 94 não lista segue os parecidos
 export const PACOTES = {
-  Combatente: 'Bebida, corda (15 metros), faca e duas armas brancas (ex: lança e machado)',
-  Curandeiro: 'Álcool, curativos, faca, kit de costura e serrote',
-  Desbravador: 'Bússola, facão, mapas úteis, saco de dormir e tenda desmontável',
-  Estudioso: 'Caderno de notas, caixa de velas, canivete, kit de escrita e três livros',
-  Mercador: 'Ábaco, balança, caderno de notas, kit de escrita e mapas úteis',
-  Nômade: 'Aljava com 10 flechas, arco, facão, manto camuflado e sinalizador',
-  Infiltrador: 'Corda (15 metros), faca, gazuas, manto camuflado e pé de cabra',
-  Selvagem: 'Faca de osso, lança, pintura ritualística, rede de dormir e rede de pesca',
-  Sobrevivente: 'Corda (15 metros), faca, machado, pederneira e saco de dormir'
+  Combatente: [['Bebida', 2], ['Corda (15 metros)', 1], ['Faca', 1], ['Lança', 1], ['Machado', 2]],
+  Curandeiro: [['Álcool', 2], ['Curativos', 2], ['Faca', 1], ['Kit de costura', 2], ['Serrote', 2]],
+  Desbravador: [['Bússola', 3], ['Facão', 2], ['Mapas úteis', 3], ['Saco de dormir', 2], ['Tenda desmontável', 3]],
+  Estudioso: [['Caderno de notas', 2], ['Caixa de velas', 2], ['Canivete', 4], ['Kit de escrita', 2], ['Três livros', 3]],
+  Mercador: [['Ábaco', 3], ['Balança', 2], ['Caderno de notas', 2], ['Kit de escrita', 2], ['Mapas úteis', 3]],
+  Nômade: [['Aljava com 10 flechas', 2], ['Arco', 2], ['Facão', 2], ['Manto camuflado', 4], ['Sinalizador', 3]],
+  Infiltrador: [['Corda (15 metros)', 1], ['Faca', 1], ['Gazuas', 2], ['Manto camuflado', 4], ['Pé de cabra', 2]],
+  Selvagem: [['Faca de osso', 1], ['Lança', 1], ['Pintura ritualística', 1], ['Rede de dormir', 1], ['Rede de pesca', 1]],
+  Sobrevivente: [['Corda (15 metros)', 1], ['Faca', 1], ['Machado', 2], ['Pederneira', 2], ['Saco de dormir', 2]]
 }
+export const itensDoPacote = (nome) => PACOTES[nome].map(([item]) => item).join(', ')
 
 // Assimilações (Livro Base, cap. 4): cada naipe do baralho é uma categoria (pág. 123–124).
 // [naipe, categoria, naipe do baralho, de onde vêm os pontos]
@@ -606,14 +616,44 @@ export function anularPressao(f, linha) {
   delete f.anuladas[linha]
 }
 
-// a ficha não tem lista de equipamentos: o pacote vira uma linha nas Anotações (trocar o pacote troca a linha)
+// desgaste = Pressões que o Assimilador já investiu para baixar a Qualidade (pág. 95)
+export const novoItem = (nome = '', campos = {}) => ({
+  id: Math.random().toString(36).slice(2), nome, qualidade: 3, escassez: 2, desgaste: 0, onde: 'mochila', espacos: 1, nota: '', ...campos
+})
+export const espacosUsados = (f, onde) => somar(f.itens.filter((x) => x.onde === onde).map((x) => x.espacos))
+
+// a Qualidade cai quando as Pressões investidas chegam ao nível dela: 3 no Padrão, 1 no Defeituoso
+export function desgastar(item) {
+  if (!item.qualidade) return
+  if (++item.desgaste < item.qualidade) return
+  mudarQualidade(item, item.qualidade - 1)
+}
+
+// maior = Qualidade mais alta que o item já teve: abaixo dela é reparo, acima é melhoria. Todo item já foi ao menos Padrão
+const maiorQualidade = (item) => Math.max(item.maior ?? 3, item.qualidade)
+export function mudarQualidade(item, nivel) {
+  item.maior = maiorQualidade(item)
+  item.qualidade = nivel
+  item.desgaste = 0
+}
+
+// o que dá para fazer num teste com Manufaturas (pág. 95): recuperar um nível perdido custa AA; passar do que já teve, AABB.
+// Tirar só o desgaste não está no livro: segue o custo de recuperar. nivel = a Qualidade se der certo; mudar zera o desgaste
+export function oficina(item) {
+  const q = item.qualidade
+  if (q < maiorQualidade(item)) return [{ nome: 'Recuperar', custo: '2 Sucessos', nivel: q + 1 }]
+  const obras = []
+  if (item.desgaste) obras.push({ nome: 'Tirar o desgaste', custo: '2 Sucessos', nivel: q })
+  if (q < 6) obras.push({ nome: 'Melhorar', custo: '2 Sucessos e 2 Adaptações', nivel: q + 1 })
+  return obras
+}
+
+// os itens do pacote levam 'pacote' no id: trocar o pacote troca só eles
+const doPacote = (nome) => PACOTES[nome].map(([item, escassez], n) => novoItem(item, { id: 'pacote' + n, escassez }))
 export function escolherPacote(f, nome) {
   f.pacote = nome
-  const antiga = /^Equipamento inicial \(Pacote .*$\n?/m
-  if (!nome) return void (f.notas = f.notas.replace(antiga, '')) // "nenhum pacote" apaga a linha
-  const linha = `Equipamento inicial (Pacote ${nome}): ${PACOTES[nome]}.\n`
-  f.notas = antiga.test(f.notas) ? f.notas.replace(antiga, linha) : linha + f.notas
-  f.notas = f.notas.replace(/\n$/, '')
+  f.itens = [...(nome ? doPacote(nome) : []), ...f.itens.filter((x) => !x.id.startsWith('pacote'))]
+  f.notas = f.notas.replace(/^Equipamento inicial \(Pacote .*$\n?/m, '') // versões antigas punham o pacote nas Anotações
 }
 
 const valores = (nomes, v) => Object.fromEntries(nomes.map((n) => [n, v]))
@@ -648,7 +688,7 @@ export const novaFicha = () => ({
   assimilar: 'inicial', // Teste de Assimilação pendente: 'inicial' (começa com Assimilação, pág. 81), true ao descer ou false
   caracteristicas: Array.from({ length: 6 }, () => ({ nome: '', desc: '' })),
   assimilacoes: ['', '', '', ''],
-  inventario: Array(10).fill(false),
+  itens: [], // equipamentos (novoItem)
   pacote: '',
   notas: '',
   perdeu: 0, // Pressões com que se perdeu para a Assimilação, depois de confirmado
@@ -671,6 +711,13 @@ export function atualizar(f) {
   f.proposito2 ??= ''
   f.propositoColetivo2 ??= ''
   f.foto ??= ''
+  // o inventário era só 10 quadradinhos: viram os itens do pacote, e o que passar deles, itens sem nome
+  if (!f.itens) {
+    const itens = PACOTES[f.pacote] ? doPacote(f.pacote) : []
+    const marcados = (f.inventario ?? []).filter(Boolean).length
+    f.itens = [...itens, ...Array.from({ length: Math.max(0, marcados - itens.length) }, (_, n) => novoItem('', { id: 'antigo' + n }))]
+    delete f.inventario
+  }
   if (!f.nova && !f.instintosBase) encerrarCriacao(f) // ficha de antes do aviso de salvar: a criação já terminou
   return f
 }

@@ -53,7 +53,7 @@
     {/each}
     <li class:ok={ficha.pacote}>
       <b>Equipamento inicial:</b>
-      {ficha.pacote ? `Pacote ${ficha.pacote}.` : 'nenhum pacote escolhido; anote o equipamento nas Anotações.'}
+      {ficha.pacote ? `Pacote ${ficha.pacote}.` : 'nenhum pacote escolhido; dá para pôr os itens à mão na aba Inventário.'}
       <small>pág. 90</small>
     </li>
   </ol>

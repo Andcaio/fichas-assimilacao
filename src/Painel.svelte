@@ -8,6 +8,7 @@
     assimilando, nivelSaude, penalidadeSaude, contarMantidos
   } from './regras.js'
   import Saude from './Saude.svelte'
+  import Inventario from './Inventario.svelte'
   import Tempo from './Tempo.svelte'
   import CaboDeGuerra from './CaboDeGuerra.svelte'
   import Criacao from './Criacao.svelte'
@@ -157,6 +158,14 @@
     if (chave === 'instintos') instinto = instinto === nome ? null : nome
     else aptidao = aptidao?.[1] === nome ? null : [chave, nome]
     resultado = null
+  }
+  // oficina do inventário (pág. 95): deixa Instinto + Manufaturas prontos na caixa, falta só rolar
+  function prepararOficina(nome) {
+    if (assimilada === 'paga') modoAssimilado() // devolve os pontos
+    teste = fechada = false
+    assimilada = instinto2 = resultado = null
+    instinto = nome
+    aptidao = ['praticas', 'Manufaturas']
   }
   const escolhida = (chave, nome) =>
     chave === 'instintos' ? instinto === nome || instinto2 === nome : aptidao?.[1] === nome
@@ -623,27 +632,16 @@
         {/if}
       {/each}
     {:else if aba === 'Inventário'}
-      <div class="espacos" role="group" aria-label="Espaços de inventário">
-        {#each ficha.inventario as cheio, n}
-          <button
-            class:cheio
-            aria-label="Espaço de inventário {n + 1}"
-            aria-pressed={cheio}
-            onclick={() => (ficha.inventario[n] = !cheio)}
-          ></button>
-        {/each}
-      </div>
+      <Inventario bind:ficha {travado} onrolar={editando ? null : prepararOficina} />
       {#if editando}
         <label class="cartao anotacoes">
           <h4>Equipamento inicial</h4>
-          <!-- trocar o pacote troca a linha dele nas Anotações -->
+          <!-- trocar o pacote troca os itens dele no inventário -->
           <select class="campo" bind:value={() => ficha.pacote ?? '', (v) => escolherPacote(ficha, v)}>
             <option value="">nenhum pacote</option>
-            {#each Object.entries(PACOTES) as [p, itens]}<option value={p}>{p} — {itens}</option>{/each}
+            {#each Object.entries(PACOTES) as [p, itens]}<option value={p}>{p} — {itens.map(([item]) => item).join(', ')}</option>{/each}
           </select>
         </label>
-      {:else if ficha.pacote}
-        <article class="cartao"><h4>Pacote {ficha.pacote}</h4><p>{PACOTES[ficha.pacote]}.</p></article>
       {/if}
       <!-- as Anotações seguem editáveis com a ficha salva, para anotar durante o jogo -->
       <label class="cartao anotacoes">
@@ -1361,26 +1359,6 @@
   }
   .assim .nota {
     margin: 0;
-  }
-  .espacos {
-    display: grid;
-    grid-template-columns: repeat(5, 40px);
-    gap: 6px;
-    margin-bottom: 14px;
-  }
-  .espacos button {
-    height: 40px;
-    padding: 0;
-    background: none;
-    border: 1px solid var(--borda);
-    border-radius: 4px;
-  }
-  .espacos button:hover {
-    border-color: var(--destaque);
-  }
-  .espacos button.cheio {
-    background: var(--destaque);
-    border-color: var(--destaque);
   }
   .descricao {
     gap: 10px 14px;

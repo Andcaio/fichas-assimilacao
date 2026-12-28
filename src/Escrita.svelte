@@ -1,5 +1,5 @@
 <script>
-  import { GERACOES, PACOTES, escolherPacote } from './regras.js'
+  import { GERACOES, PACOTES, escolherPacote, itensDoPacote } from './regras.js'
   import { lerFoto } from './foto.js'
 
   let { ficha = $bindable() } = $props()
@@ -79,8 +79,8 @@
           {#each Object.keys(PACOTES) as p}<option>{p}</option>{/each}
         </select>
         <small>
-          {ficha.pacote ? `${PACOTES[ficha.pacote]}. ` : ''}Vestuário, cantil e mochila todos já têm. O pacote vai para as
-          Anotações. <span>pág. 90</span>
+          {ficha.pacote ? `${itensDoPacote(ficha.pacote)}. ` : ''}Vestuário, cantil e mochila todos já têm. O pacote vai para a
+          aba Inventário, onde dá para trocar e incluir itens. <span>pág. 90</span>
         </small>
       </label>
     </div>

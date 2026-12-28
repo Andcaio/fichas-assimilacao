@@ -17,7 +17,8 @@
     det: ficha.det,
     assPontos: ficha.assPontos,
     tratamento,
-    origensUsadas: [...(ficha.origensUsadas ?? [])]
+    origensUsadas: [...(ficha.origensUsadas ?? [])],
+    reparou: !!ficha.reparou
   })
   let ultima = $state.raw(null) // { texto, antes, depois }
   const podeDesfazer = $derived(!!ultima && JSON.stringify(marcas()) === ultima.depois)
@@ -35,6 +36,7 @@
       .filter(([n]) => n)
       .map(([n, o]) => `${n > 0 ? '+' : '−'}${Math.abs(n)} ${o}`)
     if (depois.origensUsadas.length < antes.origensUsadas.length) mudou.push('Origens liberadas')
+    if (antes.reparou && !depois.reparou) mudou.push('reparo de item liberado')
     ultima = { texto: `${nome}: ${mudou.join(', ') || 'nada mudou'}.`, antes, depois: JSON.stringify(depois) }
   }
   function desfazer() {
@@ -64,7 +66,7 @@
     <button class="secundario" onclick={() => fazer('Repouso completo', () => descansar(ficha))}>Repouso completo</button>
     <button class="secundario" onclick={() => fazer('Uma semana', () => descansar(ficha, true))}>Uma semana</button>
     <button class="secundario" onclick={() => fazer('Fim da cena', () => fimDeCena(ficha))}>Fim da cena</button>
-    <button class="secundario" onclick={() => fazer('Nova sessão', () => (ficha.origensUsadas = []))}>Nova sessão</button>
+    <button class="secundario" onclick={() => fazer('Nova sessão', () => ((ficha.origensUsadas = []), (ficha.reparou = false)))}>Nova sessão</button>
   </div>
   <p role="status">
     {#if podeDesfazer}<b>{ultima.texto}</b> <button class="desfazer" onclick={desfazer}>Desfazer</button>{/if}
@@ -75,7 +77,7 @@
     {:else if tempo === 'semana'}A Saúde recupera {cura} só depois de uma semana.
     {:else}A Saúde não se recupera sem tratamento médico (pág. 66).{/if}
     O repouso devolve {1 + ficha.instintos['Resolução']} de Determinação e os Pontos de Assimilação. O fim da cena devolve só os de Assimilação.
-    Nova sessão libera as Origens.
+    Nova sessão libera as Origens e o reparo de itens.
   </small>
 </section>
 

@@ -222,24 +222,57 @@ test('XP em 6/7: a sobra só cabe numa Característica de 1 XP', () => {
   assert.equal(aindaCabe(f), false) // e subir Aptidão custaria 2: a sobra fica
 })
 
-test('pacote de equipamento vira uma linha nas Anotações e trocar substitui a linha', () => {
+test('pacote de equipamento vira itens; trocar substitui só os do pacote', () => {
   const f = novaFicha()
-  f.notas = 'deve dinheiro ao Zé'
+  f.notas = 'Equipamento inicial (Pacote Nômade): coisas.\ndeve dinheiro ao Zé' // como a versão antiga deixava
+  f.itens.push(novoItem('Relógio do pai', { onde: 'corpo' }))
   escolherPacote(f, 'Curandeiro')
   escolherPacote(f, 'Nômade')
-  assert.equal(f.pacote, 'Nômade')
-  assert.equal(f.notas.match(/Equipamento inicial/g).length, 1)
-  assert.match(f.notas, /^Equipamento inicial \(Pacote Nômade\): .*\ndeve dinheiro ao Zé$/)
-  escolherPacote(f, '') // "nenhum pacote" tira a linha
-  assert.deepEqual([f.pacote, f.notas], ['', 'deve dinheiro ao Zé'])
-  f.notas = ''
-  escolherPacote(f, 'Mercador')
-  assert.equal(f.notas, 'Equipamento inicial (Pacote Mercador): Ábaco, balança, caderno de notas, kit de escrita e mapas úteis.')
+  assert.deepEqual([f.pacote, f.itens.length, f.itens[0].nome, f.notas], ['Nômade', 6, 'Aljava com 10 flechas', 'deve dinheiro ao Zé'])
+  assert.deepEqual([espacosUsados(f, 'mochila'), espacosUsados(f, 'corpo')], [5, 1])
+  escolherPacote(f, '')
+  assert.deepEqual(f.itens.map((x) => x.nome), ['Relógio do pai'])
+  for (const p of Object.values(PACOTES)) assert.equal(p.length, 5)
+})
+
+test('desgaste: a Qualidade cai com tantas Pressões quanto o nível', () => {
+  const item = novoItem('Faca')
+  const quedas = []
+  for (let i = 1; i <= 8; i++) {
+    const antes = item.qualidade
+    desgastar(item)
+    if (item.qualidade < antes) quedas.push(i)
+  }
+  assert.deepEqual([quedas, item.qualidade, item.desgaste], [[3, 5, 6], 0, 0]) // 3 + 2 + 1, e quebrado não cai mais
+})
+
+test('oficina: recuperar até a Qualidade que já teve; acima dela é melhoria', () => {
+  const item = novoItem('Faca')
+  const nomes = () => oficina(item).map((o) => o.nome)
+  assert.deepEqual(nomes(), ['Melhorar']) // Padrão intacto
+  desgastar(item)
+  assert.deepEqual(nomes(), ['Tirar o desgaste', 'Melhorar'])
+  mudarQualidade(item, oficina(item)[0].nivel)
+  assert.deepEqual([item.qualidade, item.desgaste], [3, 0])
+  mudarQualidade(item, 4)
+  for (let i = 0; i < 4 + 3; i++) desgastar(item) // cai de 4 para 2
+  const passos = []
+  while (oficina(item).length) passos.push(...nomes()), mudarQualidade(item, oficina(item)[0].nivel)
+  assert.deepEqual([passos, item.qualidade], [['Recuperar', 'Recuperar', 'Melhorar', 'Melhorar'], 6])
+})
+
+test('ficha antiga: os quadradinhos do inventário viram itens', () => {
+  const velha = (pacote, n) => ({ ...novaFicha(), itens: undefined, pacote, inventario: Array.from({ length: 10 }, (_, i) => i < n) })
+  const f = atualizar(velha('Nômade', 7))
+  assert.deepEqual([f.itens.length, f.itens.filter((x) => !x.nome).length, 'inventario' in f], [7, 2, false])
+  assert.equal(new Set(f.itens.map((x) => x.id)).size, 7)
+  assert.equal(atualizar(velha('', 3)).itens.length, 3)
+  assert.equal(atualizar(f).itens.length, 7) // só uma vez
 })
 
 test('ficha antiga: o texto de Propósitos Pessoais vai para o Propósito 1', () => {
   const f = atualizar({ propositosPessoais: 'Achar o irmão' })
-  const fim = { propositoColetivo2: '', foto: '', criacao: false, instintosBase: {} }
+  const fim = { itens: [], propositoColetivo2: '', foto: '', criacao: false, instintosBase: {} }
   assert.deepEqual(f, { proposito1: 'Achar o irmão', proposito2: '', ...fim })
   assert.deepEqual(atualizar({ proposito1: 'a', proposito2: 'b' }), { proposito1: 'a', proposito2: 'b', ...fim })
   // ficha ainda em criação mantém as regras de criação
@@ -369,7 +402,7 @@ test('processo de mutação: sem símbolos não abre; Clareza anula as Pressões
   assert.equal(new Set(f.mutacao.cartas.map(String)).size, 13)
 })
 
-import { perdido, totalPressoes, confirmarPerda } from './regras.js'
+import { perdido, totalPressoes, confirmarPerda, novoItem, desgastar, mudarQualidade, oficina, espacosUsados, PACOTES } from './regras.js'
 
 test('10 Pressões (Inoportunas + teste em andamento) perdem o Infectado; Clareza antes do repouso evita', () => {
   const f = novaFicha()
