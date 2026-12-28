@@ -1,3 +1,5 @@
+import { avisar } from './aviso.svelte.js'
+
 // Retrato do personagem: reduzido a 320px em JPEG, porque tudo fica no localStorage (limite de ~5 MB).
 // A capa da campanha usa lado maior (fica só no banco). Devolve o data URL, ou null (com aviso) se não abrir.
 export async function lerFoto(arquivo, lado = 320) {
@@ -10,7 +12,7 @@ export async function lerFoto(arquivo, lado = 320) {
     tela.getContext('2d').drawImage(img, 0, 0, tela.width, tela.height)
     return tela.toDataURL('image/jpeg', 0.85)
   } catch {
-    alert('Não deu para abrir essa imagem. Tente um arquivo JPG ou PNG.')
+    avisar('Imagem não aberta', 'Não deu para abrir essa imagem. Tente um arquivo JPG ou PNG.')
     return null
   }
 }

@@ -1,21 +1,24 @@
 <script>
   import Painel from './Painel.svelte'
   import Campanha from './Campanha.svelte'
+  import Grupo from './Grupo.svelte'
   import Material from './Material.svelte'
   import Conflito from './Conflito.svelte'
   import Npc from './Npc.svelte'
   import ChatMesa from './ChatMesa.svelte'
   import Anotacoes from './Anotacoes.svelte'
   import OpcoesDados from './OpcoesDados.svelte'
-  import { atualizar } from './regras.js'
+  import { atualizar, perdido } from './regras.js'
   import * as banco from './banco.js'
 
   // rota: campanhas | campanhas/<id> | campanhas/<id>/<ficha> (o mestre lendo a ficha de um jogador)
+  //       campanhas/<id>/grupo (estado de todos os Infectados, só do Assimilador)
   //       campanhas/<id>/conflitos|npcs[/<item>|/novo] (material só do Assimilador)
   // fichas = as fichas desta conta (para escolher qual levar para a mesa)
-  let { usuario, fichas, rota } = $props()
+  // oncriar(campanha) = cria uma ficha que entra nela ao salvar
+  let { usuario, fichas, rota, oncriar } = $props()
   const partes = $derived(rota.split('/'))
-  const sub = $derived(['conflitos', 'npcs', 'anotacoes'].includes(partes[2]) ? partes[2] : '')
+  const sub = $derived(['grupo', 'conflitos', 'npcs', 'anotacoes'].includes(partes[2]) ? partes[2] : '')
   const fichaVista = $derived(sub ? '' : partes[2])
   const eu = usuario.id
   const nick = banco.nomeDe(usuario)
@@ -96,6 +99,19 @@
     const f = daMesa.find((x) => x.id === fichaVista)
     vista = f ? { ...$state.snapshot(f), travada: true } : null
   })
+  // Infectado perdido vira personagem do Assimilador (pág. 124): uma cópia vai para os NPCs, onde dá para
+  // salvar mudanças. origem = id da ficha, para o segundo clique abrir o NPC em vez de duplicar
+  async function virarNpc() {
+    const { id: origem, ...ficha } = banco.paraBanco($state.snapshot(vista))
+    const npc = await fazer(async () => {
+      const ja = (await banco.listarMaterial('npcs', aberta.id)).find((x) => x.dados.origem === origem)
+      if (ja) return ja.id
+      const novo = crypto.randomUUID()
+      await banco.salvarMaterial('npcs', aberta.id, novo, { ...ficha, id: novo, origem })
+      return novo
+    })
+    if (npc) location.hash = `/campanhas/${aberta.id}/npcs/${npc}`
+  }
   // manda uma rolagem ao chat desta campanha em nome de um personagem (ficha vista, NPC, Conflito)
   const enviarComo = (personagem) => async (rolagem) => {
     try {
@@ -120,12 +136,12 @@
     <a class="ir" href="#/campanhas"><span class="seta" aria-hidden="true">←</span> Campanhas</a>
     <span class="lista-abas" aria-label="Partes da campanha">
       <!-- Conflitos e NPCs só para o Assimilador; Anotações para todos (cada um vê só as suas) -->
-      {#each souMestre ? [['', 'Campanha'], ['conflitos', 'Conflitos'], ['npcs', 'NPCs'], ['anotacoes', 'Anotações']] : [['', 'Campanha'], ['anotacoes', 'Anotações']] as [s, rotulo]}
+      {#each souMestre ? [['', 'Campanha'], ['grupo', 'Grupo'], ['conflitos', 'Conflitos'], ['npcs', 'NPCs'], ['anotacoes', 'Anotações']] : [['', 'Campanha'], ['anotacoes', 'Anotações']] as [s, rotulo]}
         <a href="#/campanhas/{aberta.id}{s ? '/' + s : ''}" class:atual={sub === s} aria-current={sub === s ? 'page' : undefined}>{rotulo}</a>
       {/each}
       <button class="chat-botao" class:atual={chatAberto} aria-pressed={chatAberto} onclick={() => (chatAberto = !chatAberto)}>Chat de rolagens</button>
       <OpcoesDados campanha={aberta.id} mestre={souMestre} />
-      {#if souMestre}<small>Conflitos e NPCs: só você vê</small>{/if}
+      {#if souMestre}<small>Grupo, Conflitos e NPCs: só você vê</small>{/if}
     </span>
   </nav>
 {/snippet}
@@ -136,13 +152,17 @@
     <span><a class="ir campanha" href="#/campanhas/{partes[1]}"><span class="seta" aria-hidden="true">←</span> {aberta?.nome ?? 'Campanha'}</a>
       {#if aberta}· <button class="chat-botao" class:atual={chatAberto} aria-pressed={chatAberto} onclick={() => (chatAberto = !chatAberto)}>Chat de rolagens</button> <OpcoesDados campanha={aberta.id} mestre={souMestre} />{/if}</span>
     <small>Ficha de {donoVista} · só leitura: o que mudar aqui não é salvo</small>
+    {#if vista && souMestre && perdido(vista)}
+      <span class="botoes"><button class="principal" onclick={virarNpc} disabled={ocupado} title="Copia o personagem para os seus NPCs; a ficha do jogador continua com ele">{ocupado ? 'Abrindo…' : 'Virar NPC'}</button></span>
+    {/if}
   </nav>
+  {#if erro}<div class="pagina"><p class="erro" role="alert">{erro}</p></div>{/if}
   {#if vista}
-    {#key vista.id}<Painel bind:ficha={vista} editando={false} onenviar={aberta ? enviarComo(vista.nome) : null} mesa={aberta?.nome} />{/key}
+    {#key vista.id}<Painel bind:ficha={vista} mestre={souMestre} editando={false} onenviar={aberta ? enviarComo(vista.nome) : null} mesa={aberta?.nome} />{/key}
   {:else}
     <p class="pagina fraco">{carregando || !mesaPronta ? 'Carregando…' : 'Essa ficha não está mais nesta campanha.'}</p>
   {/if}
-{:else if sub && partes[3] && aberta && souMestre}
+{:else if sub && sub !== 'grupo' && partes[3] && aberta && souMestre}
   {#key partes[3]}
     {#if sub === 'npcs'}
       <div class="faixa">{@render abas()}</div>
@@ -156,9 +176,11 @@
     {#if aberta}
       {@render abas()}
       {#if !sub}
-        <Campanha campanha={aberta} {usuario} {minhas} onmudou={carregar} />
+        <Campanha campanha={aberta} {usuario} {minhas} onmudou={carregar} {oncriar} />
       {:else if sub === 'anotacoes'}
         {#key aberta.id}<Anotacoes campanha={aberta} {usuario} />{/key}
+      {:else if souMestre && sub === 'grupo'}
+        <Grupo campanha={aberta} />
       {:else if souMestre}
         <Material campanha={aberta} tabela={sub} />
       {:else}

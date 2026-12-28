@@ -1,10 +1,16 @@
 <script>
-  import { saudePorNivel, clicar } from './regras.js'
+  import { saudePorNivel, clicar, nivelSaude } from './regras.js'
 
   // bloco de Saúde da ficha original; usado na ficha e na aba Saúde do painel
   let { ficha = $bindable() } = $props()
 
   const porNivel = $derived(saudePorNivel(ficha))
+
+  // dano novo anula o tratamento médico (pág. 52)
+  function marcar(k, dano) {
+    if (dano > ficha.dano[k]) ficha.tratamento = 0
+    ficha.dano[k] = dano
+  }
 
   // os 6 níveis de Saúde em pares, com os avisos impressos na ficha
   const SAUDE = [
@@ -48,7 +54,7 @@
   <span class="total" title="Pontos de Saúde por nível">{porNivel}</span>
   <div>
     <h2>Saúde</h2>
-    <small>1 + Potência + Resolução por nível · {porNivel * 6} no total</small>
+    <small>1 + Potência + Resolução por nível · {porNivel * 6} no total · <b>Nível atual: {nivelSaude(ficha)}</b></small>
   </div>
 </div>
 {#each SAUDE as g, gi}
@@ -70,7 +76,7 @@
               disabled={j >= porNivel}
               aria-label="{nome}: ponto {j + 1}"
               aria-pressed={ferida}
-              onclick={() => (ficha.dano[k] = clicar(ficha.dano[k], porNivel - j))}
+              onclick={() => marcar(k, clicar(ficha.dano[k], porNivel - j))}
             ></button>
           {/each}
         </div>
@@ -192,16 +198,27 @@
     grid-column: span 2;
   }
   @media (max-width: 760px) {
+    /* gotas maiores para o dedo; só as que existem, para caber */
     .gotas {
-      gap: 3px;
+      gap: 10px;
     }
     .gota {
-      width: 9px;
-      height: 9px;
+      position: relative;
+      width: 16px;
+      height: 16px;
     }
     .gota:first-child {
-      width: 15px;
-      height: 15px;
+      width: 20px;
+      height: 20px;
+    }
+    .gota::after {
+      content: '';
+      position: absolute;
+      inset: -6px;
+      border-radius: 50%;
+    }
+    .gota.fora {
+      display: none;
     }
   }
 </style>

@@ -135,18 +135,53 @@ export const RESUMOS = {
     'Em Apoiar Aliado, cada Adaptação anula 2 Pressões do aliado; vezes por sessão = Influência.'
 }
 
-// Pacotes de equipamento inicial (Livro Base, pág. 90)
+// Equipamentos (Livro Base, págs. 94 e 95): o índice é o nível
+export const QUALIDADES = ['Quebrado', 'Defeituoso', 'Comprometido', 'Padrão', 'Reforçado', 'Superior', 'Obra-Prima']
+export const ESCASSEZ = ['Abundante', 'Corriqueiro', 'Comum', 'Incomum', 'Atípico', 'Raro', 'Quase Extinto']
+// [chave, nome, espaços, dica]
+export const LUGARES = [
+  ['corpo', 'No corpo', 3, 'fácil de sacar'],
+  ['mochila', 'Na mochila', 6, 'precisa tirar para usar']
+]
+
+// Pacotes de equipamento inicial (pág. 90): [item, Escassez]. O que a pág. 94 não lista segue os parecidos
 export const PACOTES = {
-  Combatente: 'Bebida, corda (15 metros), faca e duas armas brancas (ex: lança e machado)',
-  Curandeiro: 'Álcool, curativos, faca, kit de costura e serrote',
-  Desbravador: 'Bússola, facão, mapas úteis, saco de dormir e tenda desmontável',
-  Estudioso: 'Caderno de notas, caixa de velas, canivete, kit de escrita e três livros',
-  Mercador: 'Ábaco, balança, caderno de notas, kit de escrita e mapas úteis',
-  Nômade: 'Aljava com 10 flechas, arco, facão, manto camuflado e sinalizador',
-  Infiltrador: 'Corda (15 metros), faca, gazuas, manto camuflado e pé de cabra',
-  Selvagem: 'Faca de osso, lança, pintura ritualística, rede de dormir e rede de pesca',
-  Sobrevivente: 'Corda (15 metros), faca, machado, pederneira e saco de dormir'
+  Combatente: [['Bebida', 2], ['Corda (15 metros)', 1], ['Faca', 1], ['Lança', 1], ['Machado', 2]],
+  Curandeiro: [['Álcool', 2], ['Curativos', 2], ['Faca', 1], ['Kit de costura', 2], ['Serrote', 2]],
+  Desbravador: [['Bússola', 3], ['Facão', 2], ['Mapas úteis', 3], ['Saco de dormir', 2], ['Tenda desmontável', 3]],
+  Estudioso: [['Caderno de notas', 2], ['Caixa de velas', 2], ['Canivete', 4], ['Kit de escrita', 2], ['Três livros', 3]],
+  Mercador: [['Ábaco', 3], ['Balança', 2], ['Caderno de notas', 2], ['Kit de escrita', 2], ['Mapas úteis', 3]],
+  Nômade: [['Aljava com 10 flechas', 2], ['Arco', 2], ['Facão', 2], ['Manto camuflado', 4], ['Sinalizador', 3]],
+  Infiltrador: [['Corda (15 metros)', 1], ['Faca', 1], ['Gazuas', 2], ['Manto camuflado', 4], ['Pé de cabra', 2]],
+  Selvagem: [['Faca de osso', 1], ['Lança', 1], ['Pintura ritualística', 1], ['Rede de dormir', 1], ['Rede de pesca', 1]],
+  Sobrevivente: [['Corda (15 metros)', 1], ['Faca', 1], ['Machado', 2], ['Pederneira', 2], ['Saco de dormir', 2]]
 }
+
+// Artefatos (págs. 96 a 98): [nome, Escassez, efeito resumido, o que muda no item].
+// resistencia = Pressões a mais (Durável) ou a menos (Frágil) para cair um nível; extra = espaços que dá à mochila (Espaçoso); usos = quantos restam (sem ele, o item não se gasta)
+export const ARTEFATOS = [
+  ['Taco de beisebol com pregos', 0, 'Improvisado: −1 Sucesso ao usar; 1 Adaptação cancela isso. Letal: 1× por dia, troque Adaptações por Sucessos.'],
+  ['Escudo de tampa de barril', 0, 'Protetivo: 1× por cena, evite perder 1 de Saúde. Frágil: gasta-se com 1 Pressão a menos.', { resistencia: -1 }],
+  ['Barras de nutrientes especiais', 1, 'Restaurador: cada uso alimenta 1 pessoa por um dia e dá +1 de Saúde na próxima recuperação. Não acumula no mesmo dia.', { usos: 6 }],
+  ['Escudo antitumulto', 1, 'Protetivo: 1× por cena, evite perder 1 de Saúde.'],
+  ['Faca de combate', 1, 'Ágil: no ataque, use Reação no lugar de Potência.'],
+  ['Machado de guerra', 1, 'Letal: 1× por dia, troque Adaptações por Sucessos no teste.'],
+  ['Cota de malha longa', 2, 'Armadura: 3× por combate, evite perder 1 de Saúde. Pesado: −1 Sucesso em movimento e furtividade.', { espacos: 2 }],
+  ['Lanterna', 2, 'Iluminador: 6 m por nível de Qualidade (18 m no Padrão). Discreto: não ocupa espaço nem é notada enquanto guardada.', { espacos: 0 }],
+  ['Mochila de acampamento', 2, 'Espaçoso: a mochila passa de 6 para 10 espaços.', { espacos: 0, extra: 4 }],
+  ['Caneta de adrenalina', 3, 'Adrenalina: +6 de Saúde até o próximo repouso. Repetir no mesmo dia pede Resolução + Atletismo: +6 ou −8. No repouso, −1 de Determinação por uso.', { usos: 6 }],
+  ['Colete tático', 3, 'Armadura: 3× por combate, evite perder 1 de Saúde.'],
+  ['Escudo tático', 3, 'Protetivo: 1× por cena, evite perder 1 de Saúde. Durável: aguenta 1 Pressão a mais.', { resistencia: 1 }],
+  ['Katana', 3, 'Ágil: no ataque, use Reação no lugar de Potência. Eficiente: 1× por dia, troque 1d6 por 1d10.'],
+  ['Kit de primeiros socorros', 3, 'Medicinal: cancela até 2 Pressões num teste de tratamento com Medicina.', { usos: 1 }],
+  ['Revólver', 3, 'Precisa de munição. Letal: 1× por dia, troque Adaptações por Sucessos. Eficiente: 1× por dia, troque 1d6 por 1d10.'],
+  ['Granada', 4, 'Explosivo: atinge uma área, destrói estruturas e causa 4d10 de dano em todos nela.', { usos: 1 }],
+  ['Lança-chamas', 4, 'Inflamável: gaste 1 nível de Qualidade para incendiar uma área. 3d10 de dano; quem não investir 1 Sucesso e 1 Adaptação sofre mais 2d10 no fim do turno.'],
+  ['Mala de médico de combate', 4, 'Medicinal: cada uso cancela 1 Pressão num teste de tratamento; por teste, até a sua Medicina.', { usos: 6 }]
+]
+export const novoArtefato = ([nome, escassez, nota, campos]) => novoItem(nome, { escassez, nota, ...campos })
+
+export const itensDoPacote = (nome) => PACOTES[nome].map(([item]) => item).join(', ')
 
 // Assimilações (Livro Base, cap. 4): cada naipe do baralho é uma categoria (pág. 123–124).
 // [naipe, categoria, naipe do baralho, de onde vêm os pontos]
@@ -587,6 +622,12 @@ export function inoportunas(f) {
 export const pressoesInoportunas = (f) =>
   Math.max(0, inoportunas(f).reduce((soma, m) => soma + m.restantes, 0) - (f.pressoesAnuladas || 0))
 
+// Chegar a 10, somando as Pressões do teste em andamento, perde o Infectado para sempre: ele passa ao Assimilador (pág. 124)
+export const totalPressoes = (f) => f.perdeu || pressoesInoportunas(f) + (f.mutacao?.pontos.C ?? 0)
+export const perdido = (f) => totalPressoes(f) >= 10
+// a cena acabou sem Clareza de Propósito: guarda o total, para a perda não sumir com os pontos do teste
+export const confirmarPerda = (f) => (f.perdeu = totalPressoes(f))
+
 // Clareza de Propósito: anula 1 Pressão da mutação escolhida; sem Pressões, ela sai da ficha
 export function anularPressao(f, linha) {
   const m = inoportunas(f).find((x) => x.linha === linha)
@@ -600,14 +641,52 @@ export function anularPressao(f, linha) {
   delete f.anuladas[linha]
 }
 
-// a ficha não tem lista de equipamentos: o pacote vira uma linha nas Anotações (trocar o pacote troca a linha)
+// desgaste = Pressões que o Assimilador já investiu para baixar a Qualidade (pág. 95)
+export const novoItem = (nome = '', campos = {}) => ({
+  id: Math.random().toString(36).slice(2), nome, qualidade: 3, escassez: 2, desgaste: 0, onde: 'mochila', espacos: 1, nota: '', ...campos
+})
+export const espacosUsados = (f, onde) => somar(f.itens.filter((x) => x.onde === onde).map((x) => x.espacos))
+
+export const capacidade = (f, onde) =>
+  LUGARES.find(([k]) => k === onde)[2] + (onde === 'mochila' ? somar(f.itens.map((x) => (x.qualidade ? x.extra : 0))) : 0)
+
+export const pressoesParaCair = (item) => Math.max(1, item.qualidade + (item.resistencia ?? 0))
+// a Qualidade cai quando as Pressões investidas chegam ao nível dela: 3 no Padrão, 1 no Defeituoso
+export function desgastar(item) {
+  if (!item.qualidade) return
+  if (++item.desgaste < pressoesParaCair(item)) return
+  mudarQualidade(item, item.qualidade - 1)
+}
+
+// maior = Qualidade mais alta que o item já teve: abaixo dela é reparo, acima é melhoria. Todo item já foi ao menos Padrão
+const maiorQualidade = (item) => Math.max(item.maior ?? 3, item.qualidade)
+export function mudarQualidade(item, nivel) {
+  item.maior = maiorQualidade(item)
+  item.qualidade = nivel
+  item.desgaste = 0
+}
+
+// o que dá para fazer num teste com Manufaturas (pág. 95): recuperar um nível perdido custa AA; passar do que já teve, AABB.
+// Tirar só o desgaste não está no livro: segue o custo de recuperar. nivel = a Qualidade se der certo; mudar zera o desgaste
+export function oficina(item) {
+  const q = item.qualidade
+  if (q < maiorQualidade(item)) return [{ nome: 'Recuperar', custo: '2 Sucessos', nivel: q + 1 }]
+  const obras = []
+  if (item.desgaste) obras.push({ nome: 'Tirar o desgaste', custo: '2 Sucessos', nivel: q })
+  if (q < 6) obras.push({ nome: 'Melhorar', custo: '2 Sucessos e 2 Adaptações', nivel: q + 1 })
+  return obras
+}
+
+// os itens do pacote levam 'pacote' no id: trocar o pacote troca só eles, e fica o que já foi renomeado, melhorado ou gasto
+const doPacote = (nome) => PACOTES[nome].map(([item, escassez], n) => novoItem(item, { id: 'pacote' + n, escassez }))
+const CAMPOS_DO_ITEM = ['nome', 'qualidade', 'escassez', 'desgaste', 'espacos', 'nota', 'usos'] // sem o lugar: só mudar de lugar não conta
 export function escolherPacote(f, nome) {
+  const antigos = PACOTES[f.pacote] ? doPacote(f.pacote) : []
+  const intacto = (x) => antigos.some((a) => a.id === x.id && CAMPOS_DO_ITEM.every((k) => (a[k] ?? null) === (x[k] ?? null)))
+  const ficam = f.itens.filter((x) => !intacto(x)).map((x) => (x.id.startsWith('pacote') ? { ...x, id: novoItem().id } : x))
   f.pacote = nome
-  const antiga = /^Equipamento inicial \(Pacote .*$\n?/m
-  if (!nome) return void (f.notas = f.notas.replace(antiga, '')) // "nenhum pacote" apaga a linha
-  const linha = `Equipamento inicial (Pacote ${nome}): ${PACOTES[nome]}.\n`
-  f.notas = antiga.test(f.notas) ? f.notas.replace(antiga, linha) : linha + f.notas
-  f.notas = f.notas.replace(/\n$/, '')
+  f.itens = [...(nome ? doPacote(nome) : []), ...ficam]
+  f.notas = f.notas.replace(/^Equipamento inicial \(Pacote .*$\n?/m, '') // versões antigas punham o pacote nas Anotações
 }
 
 const valores = (nomes, v) => Object.fromEntries(nomes.map((n) => [n, v]))
@@ -626,19 +705,26 @@ export const novaFicha = () => ({
   geracao: '',
   proposito1: '', // os dois Propósitos Pessoais
   proposito2: '',
-  propositoColetivo: '',
+  propositoColetivo: '', // os dois Propósitos Coletivos, escolhidos entre os que a mesa sugeriu (pág. 79)
+  propositoColetivo2: '',
+  coletivoInerte: false, // sem adesão de outro jogador: não dá Clareza de Propósito (pág. 61)
+  coletivoInerte2: false,
   instintos: valores(INSTINTOS, 1), // a 1ª caixa de cada Instinto já vem impressa
   conhecimentos: valores(CONHECIMENTOS, 0),
   praticas: valores(PRATICAS, 0),
   dano: [0, 0, 0, 0, 0, 0], // pontos perdidos em cada nível, de Saudável (6) a Incapacitação (1)
+  tratamento: 0, // categorias que o tratamento médico muda no Tempo de Recuperação (pág. 52)
+  origensUsadas: [], // 'evento' e 'ocupacao': uma vez cada por sessão (pág. 63)
   ass: 1, // Nível de Assimilação; o de Determinação é sempre 10 - ass
   det: 9, // Pontos de Determinação disponíveis
   assPontos: 1, // Pontos de Assimilação disponíveis
+  assimilar: 'inicial', // Teste de Assimilação pendente: 'inicial' (começa com Assimilação, pág. 81), true ao descer ou false
   caracteristicas: Array.from({ length: 6 }, () => ({ nome: '', desc: '' })),
   assimilacoes: ['', '', '', ''],
-  inventario: Array(10).fill(false),
+  itens: [], // equipamentos (novoItem)
   pacote: '',
   notas: '',
+  perdeu: 0, // Pressões com que se perdeu para a Assimilação, depois de confirmado
   xpJogo: 0 // Experiência ganha nas sessões, somada aos 7 da criação
 })
 
@@ -656,13 +742,75 @@ export function atualizar(f) {
     delete f.propositosPessoais
   }
   f.proposito2 ??= ''
+  f.propositoColetivo2 ??= ''
   f.foto ??= ''
+  // o inventário era só 10 quadradinhos: viram os itens do pacote, e o que passar deles, itens sem nome
+  if (!f.itens) {
+    const itens = PACOTES[f.pacote] ? doPacote(f.pacote) : []
+    const marcados = (f.inventario ?? []).filter(Boolean).length
+    f.itens = [...itens, ...Array.from({ length: Math.max(0, marcados - itens.length) }, (_, n) => novoItem('', { id: 'antigo' + n }))]
+    delete f.inventario
+  }
   if (!f.nova && !f.instintosBase) encerrarCriacao(f) // ficha de antes do aviso de salvar: a criação já terminou
   return f
 }
 
 // "1+Potência+Resolução" Pontos de Saúde em cada um dos 6 níveis (máx. 11, como na ficha)
 export const saudePorNivel = (f) => 1 + f.instintos['Potência'] + f.instintos['Resolução']
+
+// Nível de Saúde atual, de 6 a 1: o primeiro que ainda tem pontos (pág. 66). 0 = perdeu todos
+export function nivelSaude(f) {
+  const k = f.dano.findIndex((d) => d < saudePorNivel(f))
+  return k < 0 ? 0 : 6 - k
+}
+// Sucessos que a Saúde tira de todo teste (pág. 67)
+export const penalidadeSaude = (nivel) => (nivel >= 5 ? 0 : nivel >= 3 ? 1 : 2)
+
+// o que passa de um nível continua no seguinte; dano novo anula o tratamento médico (pág. 52)
+export function sofrerDano(f, n) {
+  const max = saudePorNivel(f)
+  if (n > 0) f.tratamento = 0
+  for (let k = 0; k < 6 && n > 0; k++) {
+    const cabe = Math.min(n, Math.max(0, max - f.dano[k]))
+    f.dano[k] += cabe
+    n -= cabe
+  }
+}
+function regenerar(f, n) {
+  const max = saudePorNivel(f)
+  for (let k = 5; k >= 0 && n > 0; k--) {
+    const ferida = Math.min(f.dano[k], max) // Potência ou Resolução podem ter baixado
+    const cura = Math.min(n, ferida)
+    f.dano[k] = ferida - cura
+    n -= cura
+  }
+  if (f.dano.every((d) => !d)) f.tratamento = 0
+}
+
+// Tempo de Recuperação (págs. 52 e 67): 'repouso', 'semana' ou null (não se recupera sem tratamento)
+export function tempoRecuperacao(f) {
+  const nivel = nivelSaude(f)
+  const n = nivel && nivel + (f.tratamento ?? 0)
+  return n >= 5 ? 'repouso' : n >= 3 ? 'semana' : null
+}
+export const fimDeCena = (f) => (f.assPontos = f.ass ?? 0) // pág. 60
+// Repouso completo (págs. 60 e 67): 1 + Resolução de Determinação e, se já for o tempo, 1 + Potência de Saúde.
+// Uma semana vale 7 repousos, mais a Recuperação semanal
+export function descansar(f, semana = false) {
+  const tempo = tempoRecuperacao(f)
+  const dias = semana ? 7 : 1
+  const cura = 1 + f.instintos['Potência']
+  if (tempo === 'repouso') regenerar(f, dias * cura)
+  else if (tempo === 'semana' && semana) regenerar(f, cura)
+  f.det = limitar((f.det ?? 0) + dias * (1 + f.instintos['Resolução']), 10 - (f.ass ?? 0))
+  fimDeCena(f)
+}
+
+// Símbolos dos dados mantidos, já sem os Sucessos da penalidade e as Adaptações gastas para ignorá-la
+export function contarMantidos(dados, mantidos, { penalidade = 0, adaptou = 0 } = {}) {
+  const t = contarSimbolos(mantidos.map((i) => dados[i]?.simbolos ?? '').join(''))
+  return { A: Math.max(0, t.A - penalidade), B: Math.max(0, t.B - adaptou), C: t.C }
+}
 
 // Dados (Livro Base, págs. 24 e 43): cada ponto de Instinto rola um d6, cada ponto de Conhecimento ou
 // Prática um d10. Faces pela Tabela de Conversão: A = Sucesso, B = Adaptação, C = Pressão, '' = vazia.
@@ -688,6 +836,76 @@ export const rolarAssimilada = (n, sorteio = Math.random) => dados(n, 'd12', sor
 // Cada Sucesso puxa uma carta ♥, cada Adaptação uma ♦ e cada Pressão uma ♠.
 export const rolarTesteAssimilacao = (nivel, sorteio = Math.random) => [...dados(1, 'd10', sorteio), ...dados(nivel, 'd12', sorteio)]
 
+// Processo de mutação (pág. 124), guardado em f.mutacao até concluir:
+// { pontos: {A,B,C} ainda por gastar, cartas: null (antes do repouso) ou [[naipe, aspecto]],
+//   feitas: [{ naipe, linha, custo }] }
+const contarSimbolos = (texto) => ({ A: 0, B: 0, C: 0, ...Object.fromEntries(['A', 'B', 'C'].map((l) => [l, texto.split(l).length - 1])) })
+const indiceNaipe = (naipe) => NAIPES.findIndex(([n]) => n === naipe)
+const linhasDe = (texto) => (texto ?? '').split('\n').map((l) => l.trim()).filter(Boolean)
+
+// Até concluir o processo (teste, cartas e mutações) não se gasta Determinação (págs. 59 e 81)
+export const assimilando = (f) => !!((f.assimilar && f.ass) || f.mutacao)
+
+export function guardarTeste(f, resultado) {
+  const pontos = contarSimbolos(resultado.map((d) => d.simbolos).join(''))
+  f.assimilar = false
+  f.mutacao = pontos.A + pontos.B + pontos.C ? { pontos, cartas: null, feitas: [] } : null
+}
+
+// uma carta por símbolo: Sucesso ♥, Adaptação ♦, Pressão ♠; sem repetir (o baralho tem 13 de cada)
+export function puxarCartas(f, sorteio = Math.random) {
+  const { pontos } = f.mutacao
+  f.mutacao.cartas = [['♥', pontos.A], ['♦', pontos.B], ['♠', pontos.C]].flatMap(([naipe, n]) => {
+    const baralho = ASSIMILACOES[naipe].map(([aspecto]) => aspecto)
+    return Array.from({ length: Math.min(n, baralho.length) }, () => [naipe, baralho.splice(Math.floor(sorteio() * baralho.length), 1)[0]])
+  })
+}
+
+// As cartas puxadas com as mutações de cada uma; impede = por que não dá para adquirir ('' = dá)
+export function cartasPuxadas(f) {
+  const { cartas, pontos } = f.mutacao ?? {}
+  return (cartas ?? []).map(([naipe, aspecto]) => {
+    const [, carta, pag, muts] = ASSIMILACOES[naipe].find(([a]) => a === aspecto)
+    const tem = linhasDe(f.assimilacoes[indiceNaipe(naipe)])
+    const mutacoes = muts.map(([custo, nome, req, resumo]) => {
+      const linha = linhaMutacao(aspecto, nome, custo)
+      const precisa = contarSimbolos(custo)
+      const impede = tem.includes(linha)
+        ? 'já tem'
+        : req > (f.ass ?? 0)
+          ? `exige Assimilação ${req}+`
+          : ['A', 'B', 'C'].some((l) => precisa[l] > pontos[l])
+            ? 'faltam pontos'
+            : ''
+      return { custo, nome, req, resumo, linha, impede }
+    })
+    return { naipe, aspecto, carta, pag, mutacoes }
+  })
+}
+
+export function adquirirMutacao(f, naipe, linha) {
+  const m = cartasPuxadas(f).filter((c) => c.naipe === naipe).flatMap((c) => c.mutacoes).find((x) => x.linha === linha)
+  if (!m || m.impede) return
+  const n = indiceNaipe(naipe)
+  f.assimilacoes[n] = [f.assimilacoes[n]?.trim(), linha].filter(Boolean).join('\n')
+  for (const l of m.custo) f.mutacao.pontos[l]--
+  f.mutacao.feitas.push({ naipe, linha, custo: m.custo })
+}
+
+export function desfazerMutacao(f, i) {
+  const [m] = f.mutacao.feitas.splice(i, 1)
+  const n = indiceNaipe(m.naipe)
+  f.assimilacoes[n] = linhasDe(f.assimilacoes[n]).filter((l) => l !== m.linha).join('\n')
+  for (const l of m.custo) f.mutacao.pontos[l]++
+}
+
+// Clareza de Propósito antes do repouso: anula todas as Pressões do teste (pág. 124)
+export function anularPressoesTeste(f) {
+  const { pontos } = f.mutacao
+  pontos.C = 0
+  if (!pontos.A && !pontos.B) f.mutacao = null
+}
+
 // Cabo de Guerra: 10 espaços, os do Nível de Determinação à esquerda e os do de Assimilação à direita.
 // Cada espaço é um ponto, disponível ou já gasto.
 export function marcador(i, f) {
@@ -695,9 +913,29 @@ export function marcador(i, f) {
   return 11 - i <= (f.assPontos ?? f.ass) ? 'ass' : 'ass gasto'
 }
 
-export function usarPonto(f, i) {
-  if (i <= 10 - f.ass) f.det = clicar(f.det, i)
-  else f.assPontos = clicar(f.assPontos ?? f.ass, 11 - i)
+// Durante o processo de Assimilação não se gasta Determinação (pág. 59); livre = correção à mão, no Editar
+export function usarPonto(f, i, livre = false) {
+  if (i <= 10 - f.ass) {
+    const det = clicar(f.det, i)
+    if (livre || !assimilando(f) || det > f.det) f.det = det
+  } else f.assPontos = clicar(f.assPontos ?? f.ass, 11 - i)
+}
+
+// Rolagem assimilada: 1 Ponto de Assimilação ou, sem nenhum, 2 de Determinação (pág. 59).
+// custoAssimilada diz o que será gasto (null = não dá); devolverAssimilada desfaz ao cancelar.
+export function custoAssimilada(f) {
+  if ((f.assPontos ?? f.ass) >= 1) return 'ass'
+  return !assimilando(f) && f.det >= 2 ? 'det' : null
+}
+export function pagarAssimilada(f) {
+  const pago = custoAssimilada(f)
+  if (pago === 'ass') f.assPontos = (f.assPontos ?? f.ass) - 1
+  if (pago === 'det') f.det -= 2
+  return pago
+}
+export function devolverAssimilada(f, pago) {
+  if (pago === 'ass') f.assPontos = limitar((f.assPontos ?? f.ass) + 1, f.ass)
+  if (pago === 'det') f.det = limitar(f.det + 2, 10 - f.ass)
 }
 
 // Ganhar Nível de Assimilação: o novo Nível de Determinação começa completo e o

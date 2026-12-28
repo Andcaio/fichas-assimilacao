@@ -1,9 +1,11 @@
 <script>
+  import { confirmar } from './aviso.svelte.js'
   import { tick } from 'svelte'
   import * as banco from './banco.js'
   import ConflitoJogo from './ConflitoJogo.svelte'
+  import Grupo from './Grupo.svelte'
   import CampoTexto from './CampoTexto.svelte'
-  import { completar, todasAtivacoes, novaEtapa, novoConflito, novoObjetivo, novaAtivacao, novaAmeaca, novaCondicionante, valorDados, valorTotal, balanceamento, NIVEIS, novoAoConcluir } from './conflito.js'
+  import { completar, todasAtivacoes, novaEtapa, novoConflito, novoObjetivo, novaAtivacao, novaAmeaca, novaCondicionante, valorDados, valorTotal, balanceamento, avisosLigados, CHAVE_AVISOS, NIVEIS, novoAoConcluir } from './conflito.js'
 
   // Conflito salvo abre no modo de ativação; Editar conflito abre a partitura para mudar.
   // Só o Assimilador chega aqui (o banco também só entrega a ele). id = 'novo' ou o id salvo
@@ -15,7 +17,6 @@
   let modo = $state(id === 'novo' ? 'editar' : 'jogo')
   let erro = $state('')
   let salvando = $state(false)
-  let salvo = $state(false)
 
   if (id === 'novo') {
     c = novoConflito()
@@ -34,7 +35,8 @@
   // balanceamento pelo livro: quantos Infectados na cena (vazio = os jogadores da campanha)
   const nCampanha = campanha.campanha_jogadores?.length || 1
   const nCena = $derived((c && c.infectados) || nCampanha)
-  const problemas = $derived(c ? balanceamento(c, nCena) : [])
+  let avisos = $state(avisosLigados()) // desligados: nada é apontado em lugar nenhum
+  const problemas = $derived(c && avisos ? balanceamento(c, nCena) : [])
   const em = (alvo) => problemas.some((p) => p.alvo === alvo)
   const erros = $derived(problemas.filter((p) => p.tipo === 'erro').length)
 
@@ -42,9 +44,6 @@
   const ABAS = [['cena', 'Cena'], ['objetivos', 'Objetivos'], ['ativacoes', 'Ativações'], ['ameacas', 'Ameaças'], ['condicionantes', 'Condicionantes'], ['notas', 'Anotações']]
   let aba = $state('cena')
   let ajuda = $state(false)
-  // avisos de pontos fora do balanceamento (marcas nas abas e no rodapé): dá para desligar; fica salvo neste navegador
-  const CHAVE_AVISOS = 'fichas-assimilacao:avisos-balanceamento'
-  let avisos = $state(localStorage.getItem(CHAVE_AVISOS) !== 'desligados')
   const mudarAvisos = (v) => {
     avisos = v
     localStorage.setItem(CHAVE_AVISOS, v ? 'ligados' : 'desligados')
@@ -64,6 +63,7 @@
       campoNome?.focus()
       return
     }
+    const editava = modo === 'editar' // o salvamento automático não fecha uma edição aberta depois dele
     salvando = true
     erro = ''
     try {
@@ -71,9 +71,7 @@
       const dados = $state.snapshot(c)
       await banco.salvarMaterial('conflitos', campanha.id, novoId, dados)
       original = JSON.stringify(dados) // cliques durante o envio continuam como mudança e salvam em seguida
-      modo = 'jogo'
-      salvo = true
-      setTimeout(() => (salvo = false), 1500)
+      if (editava) modo = 'jogo'
       if (id === 'novo') location.hash = `/campanhas/${campanha.id}/conflitos/${novoId}`
     } catch (falha) {
       erro = banco.traduzir(falha)
@@ -82,7 +80,7 @@
     }
   }
   async function apagar() {
-    if (!confirm(`Apagar o Conflito "${c.nome || 'Sem nome'}"? Não dá para desfazer.`)) return
+    if (!(await confirmar('Apagar o Conflito?', `"${c.nome || 'Sem nome'}" será apagado. Não dá para desfazer.`, { sim: 'Apagar', perigo: true }))) return
     try {
       if (id !== 'novo') await banco.apagarMaterial('conflitos', id)
       location.hash = voltar.slice(1)
@@ -98,8 +96,13 @@
     clearTimeout(espera)
     espera = setTimeout(() => (salvando ? guardar() : salvar()), 600)
   }
-  function cancelarEdicao() {
-    if (mudou && !confirm('Descartar as alterações feitas na partitura?')) return
+  function editar() {
+    clearTimeout(espera)
+    if (mudou) salvar() // o último clique antes do Editar ainda não tinha ido
+    modo = 'editar'
+  }
+  async function cancelarEdicao() {
+    if (mudou && !(await confirmar('Descartar alterações?', 'O que você mudou na partitura desde o último Salvar será perdido.', { sim: 'Descartar', nao: 'Continuar editando', perigo: true }))) return
     c = JSON.parse(original)
     modo = 'jogo'
   }
@@ -307,7 +310,7 @@
   {#if c && modo === 'jogo'}
     <span class="acoes-topo">
       <small>{salvando ? 'Salvando…' : mudou ? 'Salvando em instantes…' : '✓ Salvo'}</small>
-      <button class="secundario" onclick={() => (modo = 'editar')}>Editar conflito</button>
+      <button class="secundario" onclick={editar} disabled={salvando}>Editar conflito</button>
     </span>
   {/if}
 </div>
@@ -317,6 +320,7 @@
 {:else if c === false}
   <p class="fraco">Esse Conflito não existe mais.</p>
 {:else if modo === 'jogo'}
+  <Grupo {campanha} resumo />
   <ConflitoJogo bind:c infectados={nCena} onmudou={guardar} {enviar} mesa={campanha.nome} campanha={campanha.id} mestre={campanha.mestre} />
   {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
 {:else}
@@ -328,12 +332,12 @@
           <button type="button" role="tab" aria-selected={aba === k} class:atual={aba === k} onclick={() => (aba = k)}>
             {rotulo}
             {#if contagem[k] !== undefined}<span class="qtd">{contagem[k]}</span>{/if}
-            {#if avisos && ps.length}<span class="alerta" class:erro={ps.some((p) => p.tipo === 'erro')} title="{ps.length} ponto(s) fora do livro">!</span>{/if}
+            {#if ps.length}<span class="alerta" class:erro={ps.some((p) => p.tipo === 'erro')} title="{ps.length} ponto(s) fora do livro">!</span>{/if}
           </button>
         {/each}
       </div>
       <button type="button" class="ajuda-botao" aria-pressed={ajuda} aria-expanded={ajuda} onclick={() => (ajuda = !ajuda)}>
-        ? Ajuda de balanceamento{#if avisos && problemas.length} <span class="alerta" class:erro={erros}>{problemas.length}</span>{/if}
+        ? Ajuda de balanceamento{#if problemas.length} <span class="alerta" class:erro={erros}>{problemas.length}</span>{/if}
       </button>
     </div>
 
@@ -347,7 +351,7 @@
         </div>
         <label class="avisos">
           <input type="checkbox" checked={avisos} onchange={(e) => mudarAvisos(e.currentTarget.checked)} />
-          Avisar pontos fora do balanceamento (marcas nas abas e no botão Salvar)
+          Avisar pontos fora do balanceamento (nas abas, nos campos, ao lado do Salvar e na lista de Conflitos)
         </label>
         {#if problemas.length}
           <p class="resumo">
@@ -362,7 +366,7 @@
               </li>
             {/each}
           </ul>
-        {:else}
+        {:else if avisos}
           <p class="tudo-certo">✓ Dentro do balanceamento do livro para {NIVEIS[c.nivel]?.nome} com {nCena} Infectado(s) (págs. 206 a 209).</p>
         {/if}
         <h3>Valores indicados para {nv.nome} com {nCena} Infectado(s)</h3>
@@ -374,7 +378,7 @@
           <li>O Conflito e cada Ameaça precisam de uma ativação paga só com Sucessos e outra só com Pressões <span class="pag">pág. 207</span></li>
           <li>Toda ativação precisa de algum custo <span class="pag">pág. 203</span></li>
         </ul>
-        <p class="fraco dica">Os pontos fora do livro também aparecem marcados dentro de cada aba enquanto esta ajuda estiver aberta.</p>
+        {#if avisos}<p class="fraco dica">Os pontos fora do livro também aparecem marcados dentro de cada aba enquanto esta ajuda estiver aberta.</p>{/if}
       </section>
     {/if}
 
@@ -496,11 +500,11 @@
     {/if}
 
     <div class="acoes">
-      <button class="principal" disabled={salvando || (!mudou && id !== 'novo')}>{salvando ? 'Salvando…' : salvo ? 'Salvo!' : 'Salvar conflito'}</button>
+      <button class="principal" disabled={salvando || (!mudou && id !== 'novo')}>{salvando ? 'Salvando…' : 'Salvar conflito'}</button>
       {#if id !== 'novo'}<button type="button" class="secundario" onclick={cancelarEdicao}>Cancelar</button>{/if}
       <button type="button" class="perigo" onclick={apagar}>Apagar</button>
       {#if mudou}<small class="pendente">Alterações não salvas</small>{/if}
-      {#if avisos && problemas.length}<button type="button" class="fora" onclick={() => (ajuda = true)}>{erros ? '✖' : '⚠'} {problemas.length} ponto(s) fora do livro: ver ajuda</button>{/if}
+      {#if problemas.length}<button type="button" class="fora" onclick={() => (ajuda = true)}>{erros ? '✖' : '⚠'} {problemas.length} ponto(s) fora do livro: ver ajuda</button>{/if}
       {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
     </div>
   </form>

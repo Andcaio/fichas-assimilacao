@@ -1,4 +1,5 @@
 <script>
+  import { avisar, confirmar } from './aviso.svelte.js'
   import Painel from './Painel.svelte'
   import Escrita from './Escrita.svelte'
   import Topo from './Topo.svelte'
@@ -10,8 +11,8 @@
   import { ligarMesa, daMesa } from './tela.svelte.js'
   import OpcoesDados from './OpcoesDados.svelte'
   import { lembrar } from './recentes.js'
-  import { novaFicha, atualizar, encerrarCriacao, INSTINTOS } from './regras.js'
-  import { temBanco, baixar, enviar, apagar, paraBanco, mesclar, campanhas, enviarRolagem, nomeDe, traduzir, canalDados } from './banco.js'
+  import { novaFicha, atualizar, encerrarCriacao, INSTINTOS, perdido } from './regras.js'
+  import { temBanco, baixar, enviar, apagar, paraBanco, mesclar, campanhas, escolherFicha, enviarRolagem, nomeDe, traduzir, canalDados } from './banco.js'
 
   // usuario = conta logada (null sem banco). Cada conta tem a sua cópia local, para quem divide o
   // computador não ver nem enviar as fichas do outro.
@@ -30,7 +31,7 @@
     try {
       localStorage.setItem(CHAVE, json)
     } catch {
-      alert('O navegador ficou sem espaço para salvar as fichas. Remova alguma foto ou ficha antiga.')
+      avisar('Sem espaço no navegador', 'Não deu para salvar as fichas aqui. Remova alguma foto ou ficha antiga.')
     }
   })
 
@@ -99,15 +100,22 @@
   const guardarPendentes = () => localStorage.setItem(PENDENTES, JSON.stringify([...pendentes]))
   let estadoBanco = $state(temBanco ? 'carregando' : 'local') // 'ok' | 'erro'
   let sincronizou = $state(false) // só envia depois de saber o que já está no banco
+  const aoAbrir = new Map(fichas.map((f) => [f.id, JSON.stringify(f)])) // para saber o que mudou antes da 1ª resposta do banco
+  const marcadas = new Set() // as que mudaram nesse meio tempo
   const enviadas = new Map() // id -> JSON que o banco tem
   const timers = new Map()
 
   async function sincronizar() {
-    if (!temBanco || aberta >= 0) return // com uma ficha aberta, não troca ela por baixo de quem está usando
+    // com uma ficha aberta, não troca ela por baixo de quem está usando; a 1ª vez precisa rodar, senão
+    // quem abre o site direto na ficha nunca envia nada
+    const primeira = !sincronizou
+    if (!temBanco || (aberta >= 0 && !primeira)) return
     try {
       const remotas = (await baixar(usuario.id)).map(atualizar)
-      if (aberta >= 0) return
+      if (aberta >= 0 && !primeira) return
       for (const r of remotas) enviadas.set(r.id, JSON.stringify(paraBanco(r)))
+      // o que esperava envio e já é igual ao banco não espera mais
+      if (primeira) for (const f of fichas) if (enviadas.get(f.id) === JSON.stringify(paraBanco(f)) && pendentes.delete(f.id)) guardarPendentes()
       fichas = mesclar($state.snapshot(fichas), remotas, pendentes)
       estadoBanco = 'ok'
       sincronizou = true
@@ -124,7 +132,18 @@
 
   // ficha salva (travada) que mudou sobe para o banco; editando ou em criação, só sobe no Salvar
   $effect(() => {
-    if (!sincronizou) return
+    if (!sincronizou) {
+      // sem resposta do banco ainda: marca o que mudou aqui, para a 1ª sincronização não trazer a versão antiga por cima
+      if (!temBanco) return
+      for (const f of fichas) {
+        if (!f.travada) continue // em edição já vale a daqui
+        const mudou = aoAbrir.get(f.id) !== JSON.stringify(f)
+        if (mudou && !pendentes.has(f.id)) marcadas.add(f.id), pendentes.add(f.id), guardarPendentes()
+        // voltou ao que era: não segura a versão do banco, que pode ser mais nova
+        else if (!mudou && marcadas.delete(f.id)) pendentes.delete(f.id), guardarPendentes()
+      }
+      return
+    }
     for (const f of fichas) {
       if (!f.travada) continue
       const json = JSON.stringify(paraBanco(f))
@@ -139,6 +158,11 @@
         await enviar(JSON.parse(json))
         enviadas.set(id, json)
         const f = fichas.find((x) => x.id === id)
+        // criada para uma campanha: entra nela no lugar da ficha anterior, agora que o banco já a tem
+        if (f?.paraMesa) {
+          await escolherFicha(f.paraMesa, usuario.id, id)
+          delete f.paraMesa
+        }
         if (f) f.nuvem = true
         if (!f || JSON.stringify(paraBanco(f)) === json) pendentes.delete(id), guardarPendentes()
         estadoBanco = 'ok'
@@ -150,8 +174,10 @@
     }, 800))
   }
 
-  function criar() {
+  const criar = () => criarPara('')
+  function criarPara(campanha) {
     const f = novaFicha()
+    if (campanha) f.paraMesa = campanha
     fichas.push(f)
     location.hash = '/' + f.id
   }
@@ -181,9 +207,9 @@
     copia = $state.snapshot(fichas[aberta])
     fichas[aberta].travada = false
   }
-  function cancelar() {
+  async function cancelar() {
     const mudou = JSON.stringify(copia) !== JSON.stringify($state.snapshot(fichas[aberta]))
-    if (mudou && !confirm('Descartar as alterações feitas desde que clicou em Editar?')) return
+    if (mudou && !(await confirmar('Descartar alterações?', 'O que você mudou desde que clicou em Editar será perdido.', { sim: 'Descartar', nao: 'Continuar editando', perigo: true }))) return
     fichas[aberta] = copia
     copia = null
   }
@@ -206,18 +232,18 @@
 
   async function excluir(i) {
     const f = fichas[i]
-    if (!confirm(`Excluir a ficha "${f.nome || 'Sem nome'}"? Isso não pode ser desfeito.`)) return
+    if (!(await confirmar('Excluir a ficha?', `"${f.nome || 'Sem nome'}" será excluída. Não dá para desfazer.`, { sim: 'Excluir', perigo: true }))) return
     if (temBanco && f.nuvem) {
       try {
         await apagar(f.id)
       } catch (e) {
-        alert(`Não deu para excluir no banco, a ficha continua. (${e.message})`)
+        avisar('A ficha não foi excluída', `Não deu para excluir no banco, então ela continua aqui. (${e.message})`)
         return
       }
     }
     clearTimeout(timers.get(f.id))
     if (pendentes.delete(f.id)) guardarPendentes()
-    fichas.splice(fichas.findIndex((x) => x.id === f.id), 1)
+    fichas = fichas.filter((x) => x.id !== f.id) // a lista pode ter mudado enquanto a pergunta estava aberta
   }
 </script>
 
@@ -267,13 +293,13 @@
   {#if fichas[aberta].escrita}
     <Escrita bind:ficha={fichas[aberta]} />
   {:else}
-    <Painel bind:ficha={fichas[aberta]} editando={!painel} onenviar={mesa ? enviarAoChat : null} mesa={mesa?.nome} />
+    <Painel bind:ficha={fichas[aberta]} editando={!painel} onenviar={mesa ? enviarAoChat : null} mesa={mesa?.nome} trocar={mesa ? `#/campanhas/${mesa.id}` : ''} />
   {/if}
   {#if chatAberto && mesa}<ChatMesa campanha={mesa} nick={nomeDe(usuario)} personagem={fichas[aberta]?.nome} onfechar={() => (chatAberto = false)} />{/if}
 {:else if usuario && id.startsWith('campanhas')}
   <!-- lendo a ficha de um jogador (campanhas/<id>/<ficha>), a tela tem a barra dela -->
   <Topo rota={id} {usuario} {onsair} oncriar={criar} />
-  <Campanhas {usuario} {fichas} rota={id} />
+  <Campanhas {usuario} {fichas} rota={id} oncriar={criarPara} />
 {:else if usuario && id === 'perfil'}
   <Topo rota={id} {usuario} {onsair} oncriar={criar} />
   <Perfil {usuario} {onsair} chave={CHAVE} />
@@ -299,6 +325,7 @@
           <span class="texto">
             <strong>{f.nome || 'Sem nome'}</strong>
             <small>{[f.ocupacao, f.geracao].filter(Boolean).join(' · ') || 'Sem ocupação'}</small>
+            {#if perdido(f)}<small class="perdido">Perdido para a Assimilação</small>{/if}
           </span>
         </a>
         <button class="excluir" onclick={() => excluir(i)}>Excluir</button>
@@ -333,6 +360,7 @@
   }
   .acoes {
     display: flex;
+    flex-wrap: wrap;
     gap: 10px;
     align-items: center;
   }
@@ -468,6 +496,10 @@
   }
   .texto small {
     color: var(--apagado);
+  }
+  .texto .perdido {
+    color: var(--perigo);
+    font-weight: 600;
   }
   .excluir {
     background: none;

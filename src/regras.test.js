@@ -5,7 +5,9 @@ import {
   custo, atende, criacao, buscarCaracteristica, podeMarcar, mudarDeterminacao, bloqueio,
   aindaCabe, CARACTERISTICAS, RESUMOS, escolherPacote, atualizar, rolar, rolarAssimilada,
   NAIPES, ASSIMILACOES, descreverCusto, rolarTesteAssimilacao,
-  mutacoesDe, pressoesInoportunas, linhaMutacao, clarezaDeterminacao, anularPressao, encerrarCriacao
+  mutacoesDe, pressoesInoportunas, linhaMutacao, clarezaDeterminacao, anularPressao, encerrarCriacao,
+  custoAssimilada, pagarAssimilada, devolverAssimilada,
+  nivelSaude, penalidadeSaude, sofrerDano, descansar, tempoRecuperacao, contarMantidos
 } from './regras.js'
 
 test('saúde por nível = 1 + Potência + Resolução (exemplo da pág. 82)', () => {
@@ -18,12 +20,41 @@ test('saúde por nível = 1 + Potência + Resolução (exemplo da pág. 82)', ()
 
 test('cabo de guerra: começa com Determinação 9 e Assimilação 1, tudo disponível', () => {
   const f = novaFicha()
+  f.assimilar = false // teste inicial já feito
   const trilha = Array.from({ length: 10 }, (_, j) => marcador(j + 1, f))
   assert.deepEqual(trilha, [...Array(9).fill('det'), 'ass'])
   usarPonto(f, 9) // gasta 1 de Determinação
   usarPonto(f, 10) // gasta o de Assimilação
   assert.equal(marcador(9, f), 'det gasto')
   assert.equal(marcador(10, f), 'ass gasto')
+})
+
+test('teste de Assimilação pendente trava o gasto de Determinação (pág. 59)', () => {
+  const f = novaFicha()
+  assert.equal(f.assimilar, 'inicial')
+  usarPonto(f, 9)
+  assert.equal(f.det, 9)
+  usarPonto(f, 10) // o Ponto de Assimilação pode
+  assert.equal(f.assPontos, 0)
+  assert.equal(custoAssimilada(f), null) // nem pagando a assimilada com Determinação
+  usarPonto(f, 9, true) // correção no Editar
+  assert.equal(f.det, 8)
+  usarPonto(f, 9) // recuperar pode
+  assert.equal(f.det, 9)
+})
+
+test('rolagem assimilada: 1 de Assimilação ou, sem ele, 2 de Determinação (pág. 59)', () => {
+  const f = { ...novaFicha(), assimilar: false }
+  assert.equal(pagarAssimilada(f), 'ass')
+  assert.deepEqual([f.assPontos, f.det], [0, 9])
+  assert.equal(pagarAssimilada(f), 'det')
+  assert.deepEqual([f.assPontos, f.det], [0, 7])
+  devolverAssimilada(f, 'det')
+  devolverAssimilada(f, 'ass')
+  assert.deepEqual([f.assPontos, f.det], [1, 9])
+  Object.assign(f, { assPontos: 0, det: 1 })
+  assert.equal(pagarAssimilada(f), null)
+  assert.equal(f.det, 1)
 })
 
 test('ganhar Nível de Assimilação: Determinação nova começa cheia e o ponto novo já vale', () => {
@@ -191,24 +222,82 @@ test('XP em 6/7: a sobra só cabe numa Característica de 1 XP', () => {
   assert.equal(aindaCabe(f), false) // e subir Aptidão custaria 2: a sobra fica
 })
 
-test('pacote de equipamento vira uma linha nas Anotações e trocar substitui a linha', () => {
+test('pacote de equipamento vira itens; trocar substitui só os do pacote', () => {
   const f = novaFicha()
-  f.notas = 'deve dinheiro ao Zé'
+  f.notas = 'Equipamento inicial (Pacote Nômade): coisas.\ndeve dinheiro ao Zé' // como a versão antiga deixava
+  f.itens.push(novoItem('Relógio do pai', { onde: 'corpo' }))
   escolherPacote(f, 'Curandeiro')
   escolherPacote(f, 'Nômade')
-  assert.equal(f.pacote, 'Nômade')
-  assert.equal(f.notas.match(/Equipamento inicial/g).length, 1)
-  assert.match(f.notas, /^Equipamento inicial \(Pacote Nômade\): .*\ndeve dinheiro ao Zé$/)
-  escolherPacote(f, '') // "nenhum pacote" tira a linha
-  assert.deepEqual([f.pacote, f.notas], ['', 'deve dinheiro ao Zé'])
-  f.notas = ''
+  assert.deepEqual([f.pacote, f.itens.length, f.itens[0].nome, f.notas], ['Nômade', 6, 'Aljava com 10 flechas', 'deve dinheiro ao Zé'])
+  assert.deepEqual([espacosUsados(f, 'mochila'), espacosUsados(f, 'corpo')], [5, 1])
+  escolherPacote(f, '')
+  assert.deepEqual(f.itens.map((x) => x.nome), ['Relógio do pai'])
+  for (const p of Object.values(PACOTES)) assert.equal(p.length, 5)
+})
+
+test('trocar de pacote não apaga item que já mudou', () => {
+  const f = novaFicha()
+  escolherPacote(f, 'Combatente')
+  f.itens[0].onde = 'corpo' // só mudou de lugar: sai com o pacote
+  f.itens[2].nome = 'Faca do avô'
+  desgastar(f.itens[4])
+  escolherPacote(f, 'Nômade')
+  assert.deepEqual(f.itens.slice(5).map((x) => x.nome), ['Faca do avô', 'Machado'])
   escolherPacote(f, 'Mercador')
-  assert.equal(f.notas, 'Equipamento inicial (Pacote Mercador): Ábaco, balança, caderno de notas, kit de escrita e mapas úteis.')
+  assert.equal(f.itens.length, 7)
+  assert.equal(new Set(f.itens.map((x) => x.id)).size, 7)
+})
+
+test('desgaste: a Qualidade cai com tantas Pressões quanto o nível', () => {
+  const item = novoItem('Faca')
+  const quedas = []
+  for (let i = 1; i <= 8; i++) {
+    const antes = item.qualidade
+    desgastar(item)
+    if (item.qualidade < antes) quedas.push(i)
+  }
+  assert.deepEqual([quedas, item.qualidade, item.desgaste], [[3, 5, 6], 0, 0]) // 3 + 2 + 1, e quebrado não cai mais
+})
+
+test('oficina: recuperar até a Qualidade que já teve; acima dela é melhoria', () => {
+  const item = novoItem('Faca')
+  const nomes = () => oficina(item).map((o) => o.nome)
+  assert.deepEqual(nomes(), ['Melhorar']) // Padrão intacto
+  desgastar(item)
+  assert.deepEqual(nomes(), ['Tirar o desgaste', 'Melhorar'])
+  mudarQualidade(item, oficina(item)[0].nivel)
+  assert.deepEqual([item.qualidade, item.desgaste], [3, 0])
+  mudarQualidade(item, 4)
+  for (let i = 0; i < 4 + 3; i++) desgastar(item) // cai de 4 para 2
+  const passos = []
+  while (oficina(item).length) passos.push(...nomes()), mudarQualidade(item, oficina(item)[0].nivel)
+  assert.deepEqual([passos, item.qualidade], [['Recuperar', 'Recuperar', 'Melhorar', 'Melhorar'], 6])
+})
+
+test('Artefatos: mochila maior e resistência ao desgaste', () => {
+  const pegar = (nome) => novoArtefato(ARTEFATOS.find(([n]) => n === nome))
+  const f = novaFicha()
+  f.itens.push(pegar('Mochila de acampamento'))
+  assert.deepEqual([capacidade(f, 'mochila'), capacidade(f, 'corpo'), espacosUsados(f, 'mochila')], [10, 3, 0])
+  f.itens[0].qualidade = 0 // quebrada não ajuda
+  assert.equal(capacidade(f, 'mochila'), 6)
+  const ateQuebrar = (item) => { let n = 0; while (item.qualidade) desgastar(item), n++; return n }
+  assert.deepEqual(['Escudo antitumulto', 'Escudo tático', 'Escudo de tampa de barril'].map((n) => ateQuebrar(pegar(n))), [6, 9, 4])
+  for (const [, escassez, nota] of ARTEFATOS) assert.ok(escassez <= 4 && nota.length <= 200) // 200 = limite do campo Observação
+})
+
+test('ficha antiga: os quadradinhos do inventário viram itens', () => {
+  const velha = (pacote, n) => ({ ...novaFicha(), itens: undefined, pacote, inventario: Array.from({ length: 10 }, (_, i) => i < n) })
+  const f = atualizar(velha('Nômade', 7))
+  assert.deepEqual([f.itens.length, f.itens.filter((x) => !x.nome).length, 'inventario' in f], [7, 2, false])
+  assert.equal(new Set(f.itens.map((x) => x.id)).size, 7)
+  assert.equal(atualizar(velha('', 3)).itens.length, 3)
+  assert.equal(atualizar(f).itens.length, 7) // só uma vez
 })
 
 test('ficha antiga: o texto de Propósitos Pessoais vai para o Propósito 1', () => {
   const f = atualizar({ propositosPessoais: 'Achar o irmão' })
-  const fim = { foto: '', criacao: false, instintosBase: {} }
+  const fim = { itens: [], propositoColetivo2: '', foto: '', criacao: false, instintosBase: {} }
   assert.deepEqual(f, { proposito1: 'Achar o irmão', proposito2: '', ...fim })
   assert.deepEqual(atualizar({ proposito1: 'a', proposito2: 'b' }), { proposito1: 'a', proposito2: 'b', ...fim })
   // ficha ainda em criação mantém as regras de criação
@@ -291,4 +380,114 @@ test('Clareza de Propósito: sobe a Determinação e enche os pontos', () => {
   f.det = 2
   clarezaDeterminacao(f)
   assert.deepEqual([f.ass, f.det], [2, 8])
+})
+
+import {
+  guardarTeste, puxarCartas, cartasPuxadas, adquirirMutacao, desfazerMutacao, anularPressoesTeste, assimilando
+} from './regras.js'
+
+test('processo de mutação: guarda os pontos, puxa cartas, cobra o custo e trava a Determinação até concluir', () => {
+  const f = novaFicha()
+  guardarTeste(f, [{ simbolos: 'ABC' }, { simbolos: 'AA' }])
+  assert.equal(f.assimilar, false)
+  assert.deepEqual(f.mutacao.pontos, { A: 3, B: 1, C: 1 })
+  assert.ok(assimilando(f))
+  usarPonto(f, 9)
+  assert.equal(f.det, 9)
+
+  puxarCartas(f, () => 0) // sempre a primeira que sobra: sem repetir
+  assert.deepEqual(f.mutacao.cartas.map(([n]) => n), ['♥', '♥', '♥', '♦', '♠'])
+  assert.equal(new Set(f.mutacao.cartas.map(String)).size, 5)
+
+  const [sensitiva] = cartasPuxadas(f)
+  assert.deepEqual(sensitiva.mutacoes.map((x) => x.impede), ['', '', '', 'exige Assimilação 3+', 'exige Assimilação 5+', 'exige Assimilação 7+'])
+  const linha = sensitiva.mutacoes[1].linha // 2 Sucessos
+  adquirirMutacao(f, '♥', linha)
+  assert.deepEqual([f.assimilacoes[0], f.mutacao.pontos.A], [linha, 1])
+  assert.deepEqual(cartasPuxadas(f)[0].mutacoes.slice(0, 3).map((x) => x.impede), ['', 'já tem', 'faltam pontos'])
+  adquirirMutacao(f, '♥', linha) // de novo não compra nem gasta
+  assert.equal(f.mutacao.pontos.A, 1)
+  desfazerMutacao(f, 0)
+  assert.deepEqual([f.assimilacoes[0], f.mutacao.pontos.A], ['', 3])
+})
+
+test('processo de mutação: sem símbolos não abre; Clareza anula as Pressões; nunca passa das 13 cartas', () => {
+  const f = novaFicha()
+  guardarTeste(f, [{ simbolos: '' }, { simbolos: '' }])
+  assert.equal(f.mutacao, null)
+  assert.equal(assimilando(f), false)
+  guardarTeste(f, [{ simbolos: 'ACC' }])
+  anularPressoesTeste(f)
+  assert.deepEqual(f.mutacao.pontos, { A: 1, B: 0, C: 0 })
+  guardarTeste(f, [{ simbolos: 'CC' }])
+  anularPressoesTeste(f)
+  assert.equal(f.mutacao, null)
+  guardarTeste(f, [{ simbolos: 'A'.repeat(20) }])
+  puxarCartas(f)
+  assert.equal(new Set(f.mutacao.cartas.map(String)).size, 13)
+})
+
+import { perdido, totalPressoes, confirmarPerda, ARTEFATOS, novoArtefato, capacidade, novoItem, desgastar, mudarQualidade, oficina, espacosUsados, PACOTES } from './regras.js'
+
+test('10 Pressões (Inoportunas + teste em andamento) perdem o Infectado; Clareza antes do repouso evita', () => {
+  const f = novaFicha()
+  f.assimilacoes[2] = 'Garras (8 Pressões)'
+  assert.equal(perdido(f), false)
+  guardarTeste(f, [{ simbolos: 'AC' }])
+  assert.deepEqual([totalPressoes(f), perdido(f)], [9, false])
+  guardarTeste(f, [{ simbolos: 'ACC' }])
+  assert.deepEqual([totalPressoes(f), perdido(f)], [10, true])
+  anularPressoesTeste(f)
+  assert.equal(perdido(f), false)
+  f.assimilacoes[2] = 'Garras (11 Pressões)'
+  assert.equal(perdido(f), true)
+})
+
+test('dano passa de um Nível de Saúde para o outro e anula o tratamento', () => {
+  const f = novaFicha() // 3 pontos por nível
+  assert.equal(nivelSaude(f), 6)
+  f.tratamento = 2
+  sofrerDano(f, 0)
+  assert.equal(f.tratamento, 2)
+  sofrerDano(f, 7)
+  assert.deepEqual([f.dano, nivelSaude(f), f.tratamento], [[3, 3, 1, 0, 0, 0], 4, 0])
+  sofrerDano(f, 99)
+  assert.deepEqual([f.dano, nivelSaude(f), tempoRecuperacao(f)], [[3, 3, 3, 3, 3, 3], 0, null])
+  assert.deepEqual([6, 5, 4, 3, 2, 1].map(penalidadeSaude), [0, 0, 1, 1, 2, 2])
+})
+
+test('descanso: repouso, semana e tratamento médico', () => {
+  const f = { ...novaFicha(), ass: 4, det: 1, assPontos: 0 }
+  sofrerDano(f, 4) // Nível 5: cura no repouso, 1 + Potência
+  descansar(f)
+  assert.deepEqual([f.dano, f.det, f.assPontos], [[2, 0, 0, 0, 0, 0], 3, 4])
+  descansar(f, true)
+  assert.deepEqual([f.dano, f.det], [[0, 0, 0, 0, 0, 0], 6]) // para no Nível de Determinação
+  sofrerDano(f, 8) // Nível 4: só com uma semana
+  descansar(f)
+  assert.deepEqual(f.dano, [3, 3, 2, 0, 0, 0])
+  descansar(f, true)
+  assert.deepEqual(f.dano, [3, 3, 0, 0, 0, 0])
+  sofrerDano(f, 7) // Nível 2: só com tratamento
+  descansar(f, true)
+  assert.deepEqual(f.dano, [3, 3, 3, 3, 1, 0])
+  f.tratamento = 1
+  descansar(f, true)
+  assert.deepEqual(f.dano, [3, 3, 3, 2, 0, 0])
+})
+
+test('penalidade tira Sucessos dos dados mantidos; Adaptação gasta sai da conta', () => {
+  const dados = [{ simbolos: 'AAC' }, { simbolos: 'ABBC' }, { simbolos: 'AA' }]
+  assert.deepEqual(contarMantidos(dados, [0, 1]), { A: 3, B: 2, C: 2 })
+  assert.deepEqual(contarMantidos(dados, [0], { penalidade: 3 }), { A: 0, B: 0, C: 1 })
+  assert.deepEqual(contarMantidos(dados, [1], { adaptou: 1 }), { A: 1, B: 1, C: 1 })
+})
+
+test('perda confirmada continua valendo sem os pontos do teste', () => {
+  const f = { ...novaFicha(), mutacao: { pontos: { A: 1, B: 0, C: 11 }, cartas: null, feitas: [] } }
+  confirmarPerda(f)
+  f.mutacao = null
+  assert.deepEqual([totalPressoes(f), perdido(f)], [11, true])
+  f.perdeu = 0 // desfeita no Editar
+  assert.equal(perdido(f), false)
 })

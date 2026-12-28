@@ -1,9 +1,10 @@
 <script>
+  import { confirmar } from './aviso.svelte.js'
   import { rolarConflito } from './regras.js'
   import { mostrar } from './tela.svelte.js'
   import Texto from './Texto.svelte'
   import * as banco from './banco.js'
-  import { rolarElemento, investir, devolver, completa, falta, zerar, marcar, disparar as dispararAt, acionar, liberada, vale, acharAtivacao, acharObjetivo, custoObjetivo, etapasDaVez, quandoTexto, trocado, pressoesDaRolagem, usarPressoes, porObjetivo, concluido } from './conflito.js'
+  import { rolarElemento, somarPonto, investir, devolver, completa, falta, zerar, marcar, disparar as dispararAt, acionar, liberada, vale, acharAtivacao, acharObjetivo, custoObjetivo, etapasDaVez, quandoTexto, trocado, pressoesDaRolagem, usarPressoes, porObjetivo, concluido } from './conflito.js'
 
   // Modo de ativação: rola os dados do Conflito e de cada Ameaça e investe os pontos nas ativações.
   // infectados = quantos estão na cena (para os Sucessos dos objetivos); onmudou = salvar
@@ -14,7 +15,16 @@
   const ICONE = { A: 'sucesso', B: 'adaptacao', C: 'pressao' }
   const TIPOS = ['A', 'B', 'C']
 
-  let n = $state(infectados)
+  const n = $derived(infectados)
+  // o mesmo campo do editor; vazio volta a ser o número de jogadores da campanha
+  function mudarInfectados(e) {
+    const v = e.currentTarget.valueAsNumber
+    c.infectados = v ? Math.max(1, Math.min(12, Math.round(v))) : null
+    e.currentTarget.value = n
+    onmudou()
+  }
+  // Ameaça neutralizada: os dados e as Ativações dela somem (pág. 205)
+  const neutralizada = (el) => el.neutralizacao > 0 && (el.neutralizado || 0) >= el.neutralizacao
   const feito = (deu) => deu && onmudou()
   async function aoChat(el, titulo, quem) {
     const marca = (v) => (envios = new Map(envios).set(el, v))
@@ -104,7 +114,10 @@
       .slice(0, 8)
   )
   let destino = $state(0) // 0 = Conflito; 1.. = Ameaça
-  const elDestino = $derived(destino > 0 ? (c.ameacas[destino - 1] ?? c) : c)
+  const elDestino = $derived.by(() => {
+    const am = c.ameacas[destino - 1]
+    return am && !neutralizada(am) ? am : c
+  })
   const nomeEl = (el) => (el === c ? c.nome || 'Conflito' : el.nome || 'Ameaça sem nome')
   function pressoes(n, r = null) {
     const el = elDestino
@@ -125,8 +138,8 @@
   // anotações abertas ou fechadas: lembra neste navegador
   const CHAVE_NOTAS = 'fichas-assimilacao:notas-conflito'
   let notasAbertas = $state(localStorage.getItem(CHAVE_NOTAS) !== 'fechadas')
-  function encerrar() {
-    if (!confirm('Zerar rolagens, pontos soltos e tudo o que foi investido nas ativações?')) return
+  async function encerrar() {
+    if (!(await confirmar('Zerar o Conflito?', 'Rolagens, pontos soltos, Sucessos marcados e tudo o que foi investido nas ativações voltam ao começo.', { sim: 'Zerar', perigo: true }))) return
     zerar(c)
     onmudou()
   }
@@ -176,14 +189,18 @@
         {#if el.neutralizacao}
           <p class="neutralizar">
             Neutralizar {@render contador(el, 'neutralizado', el.neutralizacao, `Neutralizar ${quem}`)}
-            {#if (el.neutralizado || 0) >= el.neutralizacao}<span class="ok-tag">Neutralizada</span>{/if}
+            {#if neutralizada(el)}<span class="ok-tag">Neutralizada</span>{/if}
           </p>
         {/if}
       </div>
-      <button class="principal" onclick={() => rolar(el)} disabled={!(el.d6 || el.d10 || el.d12)}>
-        Rolar {[['d6', el.d6], ['d10', el.d10], ['d12', el.d12]].filter(([, q]) => q).map(([d, q]) => q + d).join(' + ') || 'sem dados'}
-      </button>
+      {#if !neutralizada(el)}
+        <button class="principal" onclick={() => rolar(el)} disabled={!(el.d6 || el.d10 || el.d12)}>
+          Rolar {[['d6', el.d6], ['d10', el.d10], ['d12', el.d12]].filter(([, q]) => q).map(([d, q]) => q + d).join(' + ') || 'sem dados'}
+        </button>
+      {/if}
     </header>
+
+    {#if !neutralizada(el)}
 
     {#if el.rolagem?.length}
       <div class="dados" aria-label="Dados rolados">
@@ -206,8 +223,14 @@
     {/if}
     <p class="pontos" class:sobra={soltos(el) > 0}>
       Pontos para investir:
-      {#each TIPOS as k}<span class="ponto">{@render icone(k)} {el.pontos?.[k] || 0}</span>{/each}
-      {#if soltos(el) > 0}<small>clique nos custos abaixo para investir</small>{/if}
+      {#each TIPOS as k}
+        <span class="ponto contador">
+          <button onclick={() => feito(somarPonto(el, k, -1))} disabled={!el.pontos?.[k]} aria-label="Tirar 1 {NOME[k]} de {quem}">−</button>
+          {@render icone(k)} {el.pontos?.[k] || 0}
+          <button onclick={() => feito(somarPonto(el, k, 1))} aria-label="Somar 1 {NOME[k]} em {quem}">+</button>
+        </span>
+      {/each}
+      {#if soltos(el) > 0}<small>clique nos custos abaixo para investir</small>{:else}<small>rolou dados físicos? some os pontos com +</small>{/if}
     </p>
 
     <div class="ativacoes">
@@ -277,6 +300,7 @@
         <p class="fraco">Sem ativações. Use Editar conflito para criar.</p>
       {/each}
     </div>
+    {/if}
   </section>
 {/snippet}
 
@@ -303,7 +327,7 @@
         <label class="n">Colocar em
           <select class="campo" bind:value={destino}>
             <option value={0}>{c.nome || 'Conflito'} (Conflito)</option>
-            {#each c.ameacas as am, i}<option value={i + 1}>{am.nome || 'Ameaça sem nome'}</option>{/each}
+            {#each c.ameacas as am, i}<option value={i + 1} disabled={neutralizada(am)}>{am.nome || 'Ameaça sem nome'}</option>{/each}
           </select>
         </label>
       {/if}
@@ -331,7 +355,7 @@
     <section class="cartao">
       <h2>Objetivos</h2>
       <p class="fraco dica">Marque aqui os Sucessos que os Infectados investem em cada objetivo.</p>
-      <label class="n">Infectados na cena <input class="campo" type="number" min="1" max="12" bind:value={n} /></label>
+      <label class="n">Infectados na cena <input class="campo" type="number" min="1" max="12" value={n} onchange={mudarInfectados} /></label>
       {#each [['Principais', c.principais], ['Secundários', c.secundarios]] as [rotulo, lista]}
         {#if lista.length}
           <h3>{rotulo}</h3>

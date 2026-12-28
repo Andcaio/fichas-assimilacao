@@ -1,6 +1,6 @@
 <script>
   import * as banco from './banco.js'
-  import { valorTotal, balanceamento, novoConflito } from './conflito.js'
+  import { valorTotal, balanceamento, avisosLigados, novoConflito } from './conflito.js'
 
   // Lista do material do Assimilador: tabela = 'conflitos' | 'npcs'
   let { campanha, tabela } = $props()
@@ -10,7 +10,7 @@
   }
 
   const nCampanha = campanha.campanha_jogadores?.length || 1
-  const fora = (d) => balanceamento({ ...novoConflito(), ...d }, d.infectados || nCampanha).length
+  const fora = (d) => avisosLigados() && balanceamento({ ...novoConflito(), ...d }, d.infectados || nCampanha).length
   let lista = $state(null)
   let erro = $state('')
   $effect(() => {

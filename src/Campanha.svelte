@@ -1,17 +1,25 @@
 <script>
   import { lerFoto } from './foto.js'
   import * as banco from './banco.js'
+  import { perdido } from './regras.js'
+  import { confirmar } from './aviso.svelte.js'
 
   // Tela de uma campanha: capa, nome e descrição no alto; abaixo, os personagens com o nick do dono.
   // minhas = fichas desta conta que podem ir para a mesa; onmudou = recarregar a lista de campanhas
-  let { campanha, usuario, minhas, onmudou } = $props()
+  // oncriar(id) = cria uma ficha que entra nesta campanha ao salvar
+  let { campanha, usuario, minhas, onmudou, oncriar } = $props()
   const eu = usuario.id
   const souMestre = $derived(campanha.mestre === eu)
   const minhaVaga = $derived(campanha.campanha_jogadores.find((j) => j.jogador === eu))
 
+  const minhaFicha = $derived(minhas.find((f) => f.id === minhaVaga?.ficha))
+  const euPerdi = $derived(!!minhaFicha && perdido(minhaFicha))
+
   let gente = $state(null) // personagens_da_mesa: jogador, nick, ficha, nome, ocupacao, foto
   let erro = $state('')
   let ocupado = $state(false)
+
+  let perdidos = $state([]) // ids das fichas perdidas para a Assimilação (só o Assimilador lê as fichas)
 
   // recarrega os personagens quando a campanha muda (ou a lista foi recarregada)
   $effect(() => {
@@ -21,6 +29,8 @@
       (p) => (gente = p),
       (e) => (erro = banco.traduzir(e))
     )
+    const ids = campanha.campanha_jogadores.map((j) => j.ficha).filter(Boolean)
+    if (souMestre) banco.fichasDaMesa(ids).then((l) => (perdidos = l.filter(perdido).map((f) => f.id)), () => {}) // falhou: só fica sem a marca
   })
 
   // devolve o resultado, ou undefined se falhou (as ações sem retorno devolvem null do banco)
@@ -56,18 +66,42 @@
     onmudou()
   }
 
-  async function trocarFicha(ficha) {
+  // o Assimilador só lê a ficha que está na mesa: depois da troca, ele não a copia mais
+  async function podeSair() {
+    if (!euPerdi) return true
+    const nome = minhaFicha.nome || 'O Infectado'
+    if (!(await confirmar('Trocar de personagem?', `${nome} sai desta campanha. O Assimilador fica com uma cópia nos NPCs dele, e a ficha continua na sua lista.`, { sim: 'Trocar' }))) return false
+    ocupado = true
+    try {
+      await banco.guardarPerdido(campanha.id)
+      return true
+    } catch {
+      return confirmar('A cópia não foi feita', `Não deu para guardar ${nome} nos NPCs do Assimilador. Se trocar assim mesmo, ele deixa de ver a ficha; para ficar com o personagem, ele precisa usar "Virar NPC" antes.`, { sim: 'Trocar assim mesmo', perigo: true })
+    } finally {
+      ocupado = false
+    }
+  }
+  async function criarNovo() {
+    if (await podeSair()) oncriar(campanha.id)
+  }
+  async function trocarFicha(campo) {
+    const ficha = campo.value
+    campo.value = minhaVaga.ficha ?? '' // volta sozinho se cancelar ou falhar
+    if (!(await podeSair())) return
     if ((await fazer(() => banco.escolherFicha(campanha.id, eu, ficha))) !== undefined) onmudou()
   }
   async function tirar(j) {
     const sair = j.jogador === eu
-    if (!confirm(sair ? `Sair da campanha "${campanha.nome}"?` : `Tirar ${j.nick || 'este jogador'} da campanha?`)) return
+    const certeza = sair
+      ? await confirmar('Sair da campanha?', `Você sai de "${campanha.nome}". Para voltar, vai precisar do código.`, { sim: 'Sair', perigo: true })
+      : await confirmar('Tirar da campanha?', `${j.nick || 'Este jogador'} sai de "${campanha.nome}". A ficha continua com ele.`, { sim: 'Tirar', perigo: true })
+    if (!certeza) return
     if ((await fazer(() => banco.tirarDaMesa(campanha.id, j.jogador))) === undefined) return
     if (sair) location.hash = '/campanhas'
     else onmudou()
   }
   async function apagar() {
-    if (!confirm(`Apagar a campanha "${campanha.nome}"? Os jogadores saem dela; as fichas deles continuam.`)) return
+    if (!(await confirmar('Apagar a campanha?', `"${campanha.nome}" some para todos. Os jogadores saem dela; as fichas deles continuam.`, { sim: 'Apagar', perigo: true }))) return
     if ((await fazer(() => banco.apagarCampanha(campanha.id))) !== undefined) location.hash = '/campanhas'
   }
 
@@ -137,13 +171,23 @@
     <label class="minha">
       Sua ficha nesta campanha
       <span class="minha-linha">
-        <select class="campo" value={minhaVaga.ficha ?? ''} onchange={(e) => trocarFicha(e.currentTarget.value)} disabled={ocupado}>
+        <select class="campo" value={minhaVaga.ficha ?? ''} onchange={(e) => trocarFicha(e.currentTarget)} disabled={ocupado}>
           <option value="">— nenhuma —</option>
           {#each minhas as f (f.id)}<option value={f.id}>{f.nome || 'Sem nome'}</option>{/each}
         </select>
         {#if minhaVaga.ficha}<a class="principal abrir" href="#/{minhaVaga.ficha}">Abrir minha ficha</a>{/if}
       </span>
     </label>
+    {#if euPerdi || !minhaVaga.ficha}
+      <div class="trocar" class:perdi={euPerdi}>
+        <p>
+          {#if euPerdi}<b>{minhaFicha.nome || 'O seu Infectado'} se perdeu para a Assimilação.</b> Ponha outro personagem no lugar: crie um novo ou escolha uma ficha acima.
+          {:else}Você está sem personagem nesta campanha. Crie um novo ou escolha uma ficha acima.{/if}
+        </p>
+        <button class="principal" onclick={criarNovo} disabled={ocupado}>Criar novo Infectado</button>
+        <small class="fraco">Ele entra na campanha sozinho quando você salvar a ficha.</small>
+      </div>
+    {/if}
   {/if}
   {#if gente === null}
     <p class="fraco">Carregando…</p>
@@ -158,6 +202,7 @@
             <span class="texto">
               <strong>{p.ficha ? p.nome || 'Sem nome' : 'Sem Infectado'}</strong>
               {#if p.ocupacao}<small>{p.ocupacao}</small>{/if}
+              {#if perdidos.includes(p.ficha)}<small class="perdido">Perdido para a Assimilação: agora é seu</small>{/if}
               <small class="nick">@{p.nick || 'jogador'}{p.jogador === eu ? ' (você)' : ''}</small>
             </span>
           </svelte:element>
@@ -190,6 +235,22 @@
 {/if}
 
 <style>
+  .trocar {
+    max-width: 480px;
+    padding: 12px 14px;
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+    border: 1px solid var(--borda);
+    border-radius: 6px;
+    background: var(--fundo-2);
+  }
+  .trocar.perdi {
+    border-color: var(--perigo);
+  }
+  .trocar p {
+    margin: 0;
+  }
   .minha-linha {
     display: flex;
     flex-wrap: wrap;
@@ -316,6 +377,10 @@
   .texto small {
     color: var(--apagado);
     font-size: 0.82rem;
+  }
+  .texto .perdido {
+    color: var(--perigo);
+    font-weight: 600;
   }
   .texto .nick {
     color: var(--destaque);

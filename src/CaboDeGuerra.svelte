@@ -3,7 +3,8 @@
 
   // Cabo de Guerra da ficha original. editavel = os Níveis (círculos) podem ser digitados;
   // os pontos sempre podem ser gastos e recuperados com um clique.
-  let { ficha = $bindable(), editavel = true } = $props()
+  // livre = pode baixar a Determinação mesmo durante o processo de Assimilação (no Editar)
+  let { ficha = $bindable(), editavel = true, livre = false } = $props()
 
   // clicar seleciona o número: digitar troca em vez de juntar ("9" + "3" virava 10);
   // campo vazio não muda nada e volta ao valor ao sair
@@ -38,7 +39,7 @@
         class="marcador {m}"
         aria-label={m.startsWith('det') ? `Ponto de Determinação ${j + 1}` : `Ponto de Assimilação ${10 - j}`}
         aria-pressed={!m.endsWith('gasto')}
-        onclick={() => usarPonto(ficha, j + 1)}
+        onclick={() => usarPonto(ficha, j + 1, livre)}
       ></button>
     {/each}
   </div>

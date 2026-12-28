@@ -9,9 +9,9 @@
     [ficha.evento && ficha.ocupacao, 'Origens', 'Um Evento Marcante (passado) e uma Ocupação (atual).', 76],
     [ficha.geracao, 'Geração', 'Pré-Colapso, Colapso ou Pós-Colapso.', 78],
     [
-      ficha.proposito1 && ficha.proposito2 && ficha.propositoColetivo,
+      ficha.proposito1 && ficha.proposito2 && ficha.propositoColetivo && ficha.propositoColetivo2,
       'Propósitos',
-      'Dois Propósitos Pessoais e o Coletivo combinado com o grupo.',
+      'Dois Propósitos Pessoais e dois Coletivos, escolhidos entre os que o grupo sugeriu.',
       79
     ],
     [
@@ -53,7 +53,7 @@
     {/each}
     <li class:ok={ficha.pacote}>
       <b>Equipamento inicial:</b>
-      {ficha.pacote ? `Pacote ${ficha.pacote}.` : 'nenhum pacote escolhido; anote o equipamento nas Anotações.'}
+      {ficha.pacote ? `Pacote ${ficha.pacote}.` : 'nenhum pacote escolhido; dá para pôr os itens à mão na aba Inventário.'}
       <small>pág. 90</small>
     </li>
   </ol>
@@ -62,7 +62,7 @@
       {#each regras.avisos as aviso}<li>{aviso}</li>{/each}
     </ul>
   {/if}
-  <p>Quando terminar, desmarque “Regras de criação” no topo.</p>
+  <p>Quando terminar, clique em Salvar no topo: isso encerra a criação e libera o Teste de Assimilação inicial.</p>
 </aside>
 
 <style>

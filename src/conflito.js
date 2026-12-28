@@ -76,6 +76,13 @@ export function rolarElemento(el, rolar) {
   el.rolagem = rolar(el.d6 || 0, el.d10 || 0, el.d12 || 0)
   el.pontos = contar(el.rolagem)
 }
+// soma ou tira 1 ponto solto à mão: dados rolados na mesa, fora do site
+export function somarPonto(el, k, d) {
+  if (d < 0 && !el.pontos?.[k]) return false
+  el.pontos = { A: 0, B: 0, C: 0, ...el.pontos }
+  el.pontos[k] += d
+  return true
+}
 const investido = (at) => (at.investido ??= { A: 0, B: 0, C: 0 })
 export const falta = (at, k) => Math.max(0, (at[k] || 0) - (at.investido?.[k] || 0)) // sem alterar: roda no template
 export function investir(el, at, k) {
@@ -234,7 +241,8 @@ export function acionar(c, co) {
 }
 
 // Pressões dos Infectados: as dos dados mantidos numa rolagem do chat (d = rolagem.dados)
-export const pressoesDaRolagem = (d) => contar((d?.mantidos ?? []).map((i) => d.dados?.[i]).filter(Boolean)).C
+// as do Teste de Assimilação viram mutação: não pagam ativação
+export const pressoesDaRolagem = (d) => d?.tipo === 'teste' ? 0 : contar((d?.mantidos ?? []).map((i) => d.dados?.[i]).filter(Boolean)).C
 // põe n Pressões nos pontos soltos de el (Conflito ou Ameaça), para investir nas ativações.
 // rolagem = id da rolagem do chat de onde vieram: cada uma só pode ser usada uma vez
 export function usarPressoes(c, el, n, rolagem = null) {
@@ -285,6 +293,9 @@ const ehFuga = (ob) => /fuga|fugir/i.test(ob.nome)
 
 // Lista o que destoa do livro. tipo 'erro' = regra que sempre vale; 'aviso' = valor diferente do indicado.
 // alvo diz onde marcar no editor: 'dados', 'principais', 'principal-<i>', 'ativacoes', 'ameaca-<i>'
+// avisos desligados pelo Assimilador: vale neste navegador, no editor e na lista de Conflitos
+export const CHAVE_AVISOS = 'fichas-assimilacao:avisos-balanceamento'
+export const avisosLigados = () => localStorage.getItem(CHAVE_AVISOS) !== 'desligados'
 export function balanceamento(c, n) {
   const nv = NIVEIS[c.nivel] ?? NIVEIS.iniciantes
   const qtd = Math.max(1, n || 1)

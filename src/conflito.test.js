@@ -311,6 +311,7 @@ test('Pressões dos Infectados: conta só os dados mantidos e cada rolagem do ch
   const d = { dados: [{ dado: 'd6', simbolos: 'C' }, { dado: 'd10', simbolos: 'CC' }, { dado: 'd10', simbolos: 'ABBC' }], mantidos: [1, 2] }
   assert.equal(pressoesDaRolagem(d), 3)
   assert.equal(pressoesDaRolagem({ dados: [], mantidos: [] }), 0)
+  assert.equal(pressoesDaRolagem({ ...d, tipo: 'teste' }), 0) // Teste de Assimilação vira mutação
   const { c } = patrulha()
   c.pontos = { A: 1, B: 0, C: 2 }
   assert.equal(usarPressoes(c, c, 3, 77), 3)
@@ -348,4 +349,15 @@ test('objetivo concluído desativa ou ativa ativações e condicionantes', () =>
   zerar(c)
   assert.ok(liberada(c, perc) && vale(c, co))
   assert.equal(concluido({ sucessos: 0, porInfectado: 0, progresso: 0 }, 1), false, 'objetivo sem custo não conclui sozinho')
+})
+
+import { somarPonto } from './conflito.js'
+
+test('dados físicos: soma e tira pontos soltos à mão, sem passar de zero', () => {
+  const el = {}
+  assert.equal(somarPonto(el, 'B', -1), false)
+  somarPonto(el, 'B', 1)
+  somarPonto(el, 'A', 1)
+  somarPonto(el, 'A', -1)
+  assert.deepEqual(el.pontos, { A: 0, B: 1, C: 0 })
 })
