@@ -55,12 +55,14 @@ export const tirarDaMesa = async (campanha, jogador) =>
 export const apagarCampanha = async (id) => ok(await supabase.from('campanhas').delete().eq('id', id))
 // mestre: nome, descricao e capa
 export const editarCampanha = async (id, campos) => ok(await supabase.from('campanhas').update(campos).eq('id', id))
-// material do Assimilador ('conflitos' ou 'npcs'): o banco só entrega ao mestre da campanha
+// material do Assimilador ('conflitos', 'npcs' ou 'refugios'): o banco só entrega ao mestre da campanha
 export const listarMaterial = async (tabela, campanha) =>
   ok(await supabase.from(tabela).select('id, dados, atualizado').eq('campanha', campanha).order('atualizado', { ascending: false }))
 export const salvarMaterial = async (tabela, campanha, id, dados) =>
   ok(await supabase.from(tabela).upsert({ id, campanha, dados, atualizado: new Date().toISOString() }))
 export const apagarMaterial = async (tabela, id) => ok(await supabase.from(tabela).delete().eq('id', id))
+// o que os jogadores leem dos Refúgios que o Assimilador mostra
+export const refugiosDaMesa = async (campanha) => ok(await supabase.rpc('refugios_da_mesa', { c: campanha }))
 // entregas de itens do Assimilador: ficam aqui até o jogador pegar. jogador vazio = todas as da campanha (só o Assimilador recebe)
 export const entregar = async (campanha, jogador, item) => ok(await supabase.from('entregas').insert({ campanha, jogador, item }))
 export async function entregas(campanhas, jogador = '') {
@@ -126,7 +128,7 @@ const ERROS = [
   [/should be different/i, 'A senha nova precisa ser diferente da atual.'],
   [/rate limit/i, 'Muitas tentativas seguidas. Espere um pouco e tente de novo.'],
   [/invalid.*email|email.*invalid/i, 'Esse e-mail não parece válido.'],
-  [/public\.entregas/i, 'Falta criar a tabela de entregas: rode o supabase.sql no SQL Editor do Supabase.'],
+  [/public\.(entregas|refugios)/i, 'Esta parte ainda não existe no banco: o dono do site precisa rodar o supabase.sql no SQL Editor do Supabase.'],
   [/entregas.*foreign key/i, 'Esse jogador não está mais na campanha.'],
   [/fetch|network/i, 'Sem conexão com o servidor. Confira a internet.']
 ]

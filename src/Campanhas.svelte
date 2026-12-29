@@ -5,6 +5,8 @@
   import Material from './Material.svelte'
   import Conflito from './Conflito.svelte'
   import Itens from './Itens.svelte'
+  import Refugio from './Refugio.svelte'
+  import RefugiosMesa from './RefugiosMesa.svelte'
   import Npc from './Npc.svelte'
   import ChatMesa from './ChatMesa.svelte'
   import Anotacoes from './Anotacoes.svelte'
@@ -15,12 +17,13 @@
   // rota: campanhas | campanhas/<id> | campanhas/<id>/<ficha> (o mestre lendo a ficha de um jogador)
   //       campanhas/<id>/grupo (estado de todos os Infectados, só do Assimilador)
   //       campanhas/<id>/itens (criar e entregar itens, só do Assimilador)
+  //       campanhas/<id>/refugios[/<item>|/novo] (o Assimilador edita; os jogadores leem os que ele mostra)
   //       campanhas/<id>/conflitos|npcs[/<item>|/novo] (material só do Assimilador)
   // fichas = as fichas desta conta (para escolher qual levar para a mesa)
   // oncriar(campanha) = cria uma ficha que entra nela ao salvar
   let { usuario, fichas, rota, oncriar } = $props()
   const partes = $derived(rota.split('/'))
-  const sub = $derived(['grupo', 'conflitos', 'npcs', 'itens', 'anotacoes'].includes(partes[2]) ? partes[2] : '')
+  const sub = $derived(['grupo', 'conflitos', 'npcs', 'itens', 'refugios', 'anotacoes'].includes(partes[2]) ? partes[2] : '')
   const fichaVista = $derived(sub ? '' : partes[2])
   const eu = usuario.id
   const nick = banco.nomeDe(usuario)
@@ -138,7 +141,7 @@
     <a class="ir" href="#/campanhas"><span class="seta" aria-hidden="true">←</span> Campanhas</a>
     <span class="lista-abas" aria-label="Partes da campanha">
       <!-- Conflitos e NPCs só para o Assimilador; Anotações para todos (cada um vê só as suas) -->
-      {#each souMestre ? [['', 'Campanha'], ['grupo', 'Grupo'], ['conflitos', 'Conflitos'], ['npcs', 'NPCs'], ['itens', 'Itens'], ['anotacoes', 'Anotações']] : [['', 'Campanha'], ['anotacoes', 'Anotações']] as [s, rotulo]}
+      {#each souMestre ? [['', 'Campanha'], ['grupo', 'Grupo'], ['conflitos', 'Conflitos'], ['npcs', 'NPCs'], ['itens', 'Itens'], ['refugios', 'Refúgios'], ['anotacoes', 'Anotações']] : [['', 'Campanha'], ['refugios', 'Refúgios'], ['anotacoes', 'Anotações']] as [s, rotulo]}
         <a href="#/campanhas/{aberta.id}{s ? '/' + s : ''}" class:atual={sub === s} aria-current={sub === s ? 'page' : undefined}>{rotulo}</a>
       {/each}
       <button class="chat-botao" class:atual={chatAberto} aria-pressed={chatAberto} onclick={() => (chatAberto = !chatAberto)}>Chat de rolagens</button>
@@ -164,11 +167,13 @@
   {:else}
     <p class="pagina fraco">{carregando || !mesaPronta ? 'Carregando…' : 'Essa ficha não está mais nesta campanha.'}</p>
   {/if}
-{:else if ['conflitos', 'npcs'].includes(sub) && partes[3] && aberta && souMestre}
+{:else if ['conflitos', 'npcs', 'refugios'].includes(sub) && partes[3] && aberta && souMestre}
   {#key partes[3]}
     {#if sub === 'npcs'}
       <div class="faixa">{@render abas()}</div>
       <Npc campanha={aberta} id={partes[3]} enviar={enviarComo} />
+    {:else if sub === 'refugios'}
+      <main class="pagina">{@render abas()}<Refugio campanha={aberta} id={partes[3]} /></main>
     {:else}
       <main class="pagina">{@render abas()}<Conflito campanha={aberta} id={partes[3]} enviar={enviarComo} /></main>
     {/if}
@@ -185,6 +190,8 @@
         <Grupo campanha={aberta} />
       {:else if souMestre && sub === 'itens'}
         {#key aberta.id}<Itens campanha={aberta} enviar={enviarComo('Assimilador')} />{/key}
+      {:else if sub === 'refugios' && !souMestre}
+        <RefugiosMesa campanha={aberta} />
       {:else if souMestre}
         <Material campanha={aberta} tabela={sub} />
       {:else}

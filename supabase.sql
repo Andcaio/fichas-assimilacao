@@ -248,6 +248,32 @@ create policy "mestre entrega" on public.entregas for insert to authenticated
 create policy "jogador pega ou mestre cancela" on public.entregas for delete to authenticated
   using (jogador = auth.uid() or public.eh_mestre(campanha));
 
+-- ===== Refúgios =====
+-- O Assimilador cria e edita. Os jogadores leem só os que ele mostra, pela função abaixo, que tira o Perigo e as notas dele.
+create table if not exists public.refugios (
+  id uuid primary key default gen_random_uuid(),
+  campanha uuid not null references public.campanhas (id) on delete cascade,
+  dados jsonb not null default '{}' check (jsonb_typeof(dados) = 'object' and pg_column_size(dados) <= 200000),
+  atualizado timestamptz not null default now()
+);
+create index if not exists refugios_campanha on public.refugios (campanha);
+revoke all on public.refugios from anon, authenticated;
+grant select, insert, update, delete on public.refugios to authenticated;
+alter table public.refugios enable row level security;
+drop policy if exists "so o assimilador" on public.refugios;
+create policy "so o assimilador" on public.refugios for all to authenticated
+  using (public.eh_mestre(campanha)) with check (public.eh_mestre(campanha));
+create or replace function public.refugios_da_mesa(c uuid) returns setof jsonb
+language sql stable security definer set search_path = '' as $$
+  select (dados - 'perigo' - 'notas') || jsonb_build_object('id', id,
+    'protegido', coalesce((dados ->> 'defesa')::numeric, 0) >= coalesce((dados ->> 'perigo')::numeric, 0))
+  from public.refugios
+  where campanha = c and dados ->> 'visivel' = 'true' and (public.eh_mestre(c) or public.eh_jogador(c))
+  order by dados ->> 'nome'
+$$;
+revoke all on function public.refugios_da_mesa(uuid) from public, anon;
+grant execute on function public.refugios_da_mesa(uuid) to authenticated;
+
 -- ===== Dados 3D ao vivo =====
 -- O site manda cada rolagem num canal privado do Realtime chamado "dados:<id da campanha>".
 -- Só o Assimilador e os jogadores daquela campanha ouvem e enviam nesse canal.
