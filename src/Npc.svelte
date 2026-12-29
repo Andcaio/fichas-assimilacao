@@ -1,4 +1,5 @@
 <script>
+  import { onDestroy } from 'svelte'
   import { confirmar } from './aviso.svelte.js'
   import Painel from './Painel.svelte'
   import { novaFicha, atualizar, encerrarCriacao } from './regras.js'
@@ -7,7 +8,9 @@
   // Ficha de um NPC (personagem do Assimilador): a mesma ficha dos Infectados (pág. 222),
   // guardada na campanha e visível só para o Assimilador. id = 'novo' ou o id salvo
   // enviar(personagem) devolve a função que manda a rolagem ao chat da campanha
-  let { campanha, id, enviar = null } = $props()
+  const { campanha, id: rota, enviar = null } = $props()
+  const id = rota // ao sair, a rota já mudou, e o último salvamento ainda precisa dele
+  const cid = campanha.id
   const voltar = `#/campanhas/${campanha.id}/npcs`
 
   let f = $state(null)
@@ -54,6 +57,11 @@
     clearTimeout(espera)
     espera = setTimeout(() => (salvando ? guardar() : salvar()), 800)
   }
+  // saiu da tela com um clique por salvar: salva já. Edição aberta sem Salvar continua descartada
+  onDestroy(() => {
+    clearTimeout(espera)
+    if (mudou && !editando && id !== 'novo') salvar()
+  })
 
   async function salvar() {
     const editava = editando // o salvamento automático não fecha uma edição aberta depois dele
@@ -63,7 +71,7 @@
     try {
       const novoId = id === 'novo' ? crypto.randomUUID() : id
       const dados = $state.snapshot(f)
-      await banco.salvarMaterial('npcs', campanha.id, novoId, dados)
+      await banco.salvarMaterial('npcs', cid, novoId, dados)
       original = JSON.stringify(dados)
       if (editava) {
         editando = false
@@ -78,8 +86,10 @@
   }
   async function apagar() {
     if (!(await confirmar('Apagar o NPC?', `"${f.nome || 'Sem nome'}" será apagado. Não dá para desfazer.`, { sim: 'Apagar', perigo: true }))) return
+    clearTimeout(espera)
     try {
       if (id !== 'novo') await banco.apagarMaterial('npcs', id)
+      original = JSON.stringify(f) // nada mais a salvar
       location.hash = voltar.slice(1)
     } catch (falha) {
       erro = banco.traduzir(falha)

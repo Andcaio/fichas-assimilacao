@@ -55,12 +55,26 @@ export const tirarDaMesa = async (campanha, jogador) =>
 export const apagarCampanha = async (id) => ok(await supabase.from('campanhas').delete().eq('id', id))
 // mestre: nome, descricao e capa
 export const editarCampanha = async (id, campos) => ok(await supabase.from('campanhas').update(campos).eq('id', id))
+// gravações uma de cada vez, na ordem; ler espera as que estão a caminho. Sem isso, reabrir logo depois de sair traria a
+// versão velha, e um salvamento atrasado recriaria o que foi apagado
+export function criarFila() {
+  let fim = Promise.resolve()
+  return {
+    gravar: (fazer) => {
+      const vez = fim.then(fazer)
+      fim = vez.catch(() => {}) // a que falhou não trava as próximas
+      return vez
+    },
+    ler: (fazer) => fim.then(fazer)
+  }
+}
+const material = criarFila()
 // material do Assimilador ('conflitos', 'npcs' ou 'refugios'): o banco só entrega ao mestre da campanha
-export const listarMaterial = async (tabela, campanha) =>
-  ok(await supabase.from(tabela).select('id, dados, atualizado').eq('campanha', campanha).order('atualizado', { ascending: false }))
-export const salvarMaterial = async (tabela, campanha, id, dados) =>
-  ok(await supabase.from(tabela).upsert({ id, campanha, dados, atualizado: new Date().toISOString() }))
-export const apagarMaterial = async (tabela, id) => ok(await supabase.from(tabela).delete().eq('id', id))
+export const listarMaterial = (tabela, campanha) =>
+  material.ler(async () => ok(await supabase.from(tabela).select('id, dados, atualizado').eq('campanha', campanha).order('atualizado', { ascending: false })))
+export const salvarMaterial = (tabela, campanha, id, dados) =>
+  material.gravar(async () => ok(await supabase.from(tabela).upsert({ id, campanha, dados, atualizado: new Date().toISOString() })))
+export const apagarMaterial = (tabela, id) => material.gravar(async () => ok(await supabase.from(tabela).delete().eq('id', id)))
 // o que os jogadores leem dos Refúgios que o Assimilador mostra
 export const refugiosDaMesa = async (campanha) => ok(await supabase.rpc('refugios_da_mesa', { c: campanha }))
 // entregas de itens do Assimilador: ficam aqui até o jogador pegar. jogador vazio = todas as da campanha (só o Assimilador recebe)

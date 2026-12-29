@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mesclar, paraBanco, temBanco, nomeDe, traduzir } from './banco.js'
+import { criarFila, mesclar, paraBanco, temBanco, nomeDe, traduzir } from './banco.js'
 
 const ficha = (id, nome, extra = {}) => ({ id, nome, ...extra })
 
@@ -45,4 +45,15 @@ test('nomeDe: nome do perfil, senão o começo do e-mail', () => {
 test('traduzir: erros do Supabase em português, o resto passa como veio', () => {
   assert.equal(traduzir({ message: 'Invalid login credentials' }), 'E-mail ou senha incorretos.')
   assert.equal(traduzir({ message: 'Código de campanha não encontrado' }), 'Código de campanha não encontrado')
+})
+
+test('banco: gravações em ordem, e ler espera por elas', async () => {
+  const { gravar, ler } = criarFila()
+  const feito = []
+  const daqui = (ms, nome) => () => new Promise((r) => setTimeout(() => r(feito.push(nome)), ms))
+  gravar(daqui(20, 'antiga'))
+  const falhou = gravar(() => Promise.reject(new Error('sem rede')))
+  gravar(daqui(1, 'nova'))
+  await Promise.all([assert.rejects(falhou, /sem rede/), ler(() => feito.push('leu'))])
+  assert.deepEqual(feito, ['antiga', 'nova', 'leu'])
 })
