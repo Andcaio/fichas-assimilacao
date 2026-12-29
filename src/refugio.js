@@ -60,7 +60,8 @@ export const novoRefugio = () => ({
   engenharia: true, // o teste da semana para as obras deu certo
   lenha: 1, capim: true, queimar: false, // Madeira por População (frio), se os Animais pastam, se queima Combustível no lugar da Madeira
   reservas: [novaReserva('Alimento', 4), novaReserva('Madeira', 4), novaReserva('Água', 2)],
-  construcoes: [], ultima: ''
+  construcoes: [], ultima: '',
+  crise: 0 // Crises da semana por resolver (a Moral delas já caiu)
 })
 
 // campo numérico vazio ou estranho vale 0
@@ -205,7 +206,10 @@ export function passarSemana(antes) {
     x.nivel = num(x.nivel) * 2
   }
 
-  if (faltou.length) r.moral = Math.max(0, num(r.moral) - 1)
+  if (faltou.length) {
+    r.moral = Math.max(0, num(r.moral) - 1)
+    r.crise = num(r.crise) + 1
+  }
   r.semana = semana + 1
   const obtido = Object.values(feito).filter(Boolean)
   r.ultima = `Semana ${semana}: ${obtido.length ? `obteve ${juntar(obtido)}; ` : ''}${faltou.length ? `faltou ${juntar(faltou)}. Crise, e a Moral ${num(antes.moral) ? 'caiu 1' : 'já estava em 0'}` : 'sem falta de Recursos'}.${morreu.length ? ` Perdeu ${juntar(morreu)} por falta de água ou comida.` : ''}${nasceu.length ? ` O rebanho cresceu: +${juntar(nasceu)}.` : ''}`
@@ -222,4 +226,81 @@ export function avisos(r) {
   if (sobra > 0) l.push(`Reservas acima do teto: ${sobra} se ${sobra > 1 ? 'perdem' : 'perde'}. Escolha de qual Recurso tirar.`)
   if (!num(r.moral)) l.push('Moral Amotinada: ativa uma Tragédia (pág. 107).')
   return l
+}
+
+// Crises (pág. 106), Tragédias (pág. 107) e Doenças (págs. 108 e 109): 4d10, os jogadores eliminam um, e o total de símbolos
+// escolhe a faixa: 0-1, 2, 3, 4, 5 ou 6+. [nome, resumo]
+export const FAIXAS = ['0-1', '2', '3', '4', '5', '6+']
+export const DESASTRES = {
+  crise: ['Crise', [
+    ['Sorte', 'O Refúgio passa por ela sem outro prejuízo.'],
+    ['Briga e migração', 'Perto de metade da População vai embora e leva metade das Reservas.'],
+    ['Doença sem remédio', 'Nada do que o Refúgio tem cura, e ela se espalha. Role a Doença para saber qual é.'],
+    ['Criatura assimilada', 'Uma criatura enorme ameaça Reservas e Construções. Se ninguém cuidar dela, morre muita gente.'],
+    ['Rebelião', 'A População se divide em duas facções que não se entendem e querem o comando.'],
+    ['Invasão', 'Atacantes chegam. Se vencerem, podem tomar o Refúgio, ou destruir tudo e levar os Recursos.']
+  ]],
+  tragedia: ['Tragédia', [
+    ['Explosão', 'Só se houver Combustível: ele explode, mata 1 de População por nível e destrói as Construções próximas que você escolher (tire a obra delas em Editar). Nenhum Infectado morre.'],
+    ['Assassinato', 'Alguém querido é morto, e a Moral cai mais 1. Se o culpado for achado e punido, ou se acreditarem nisso, esse nível volta e a Moral fica em 1 no mínimo.'],
+    ['Desabamento', 'Uma das Construções mais usadas cai. Limpar os destroços pede 1 semana de 1 de População por ponto de obra que ela custou.'],
+    ['Tempestade', 'Toda Construção de Madeira se estraga e precisa de 2 pontos de obra: em Editar, tire 2 da obra feita de cada uma.'],
+    ['Reserva perdida', 'Praga, contaminação ou outro desastre acaba com tudo o que havia de um Recurso.'],
+    ['Região esgotada', 'Os Recursos Naturais caem 1 na Região, e os jogadores escolhem uma fartura que se perde.']
+  ]],
+  doenca: ['Doença', [
+    ['Comunicação Comprometida', 'Afeta Influência.'],
+    ['Descompasso Motor', 'Afeta Reação.'],
+    ['Confusão Sensorial', 'Afeta Percepção.'],
+    ['Fraqueza Muscular', 'Afeta Potência.'],
+    ['Supressão Imunológica', 'Afeta Resolução.'],
+    ['Desorientação Cognitiva', 'Afeta Sagacidade.']
+  ]]
+}
+export const faixaDe = (simbolos) => Math.min(6, Math.max(1, simbolos.length)) - 1
+// [nome, dados mantidos a menos, Sucessos para resistir, adoece 1 a cada, População que morre]
+export const INTENSIDADES = [['Fraca', 1, 1, 10, 0], ['Mediana', 1, 2, 5, 1], ['Severa', 2, 3, 3, 3]]
+export function intensidadeDe(simbolos) {
+  const n = (l) => simbolos.split(l).length
+  return 1 + Math.sign(n('C') - n('B')) // mais Adaptação = Fraca; mais Pressão = Severa; empate = Mediana
+}
+
+// o que o Assimilador (ou a mesa) ainda precisa escolher: [pergunta, [[valor, nome]]] ou null
+export function escolhaDe(r, tipo, faixa) {
+  const e = tipo !== 'tragedia' ? null
+    : faixa === 2 ? ['Qual Construção cai?', r.construcoes.filter(pronta).map((c) => [c.id, c.nome === 'Outra' ? c.nota || 'Outra' : c.nome])]
+    : faixa === 4 ? ['Qual Recurso se perde?', RECURSOS.filter((t) => totalDe(r, t)).map((t) => [t, t])]
+    : faixa === 5 ? ['Qual fartura se perde?', r.fartura.map((t) => [t, t])]
+    : null
+  return e?.[1].length ? e : null
+}
+
+// aplica o que tem número; o resto é história. alvo = o valor de escolhaDe
+export function aplicarDesastre(antes, tipo, faixa, alvo = '') {
+  const r = structuredClone(antes)
+  const moral = (n) => (r.moral = Math.max(0, num(r.moral) - n))
+  const [titulo, lista] = DESASTRES[tipo]
+  if (tipo === 'crise') {
+    if (num(r.crise)) r.crise = num(r.crise) - 1 // a semana já baixou a Moral desta
+    else moral(1)
+    if (faixa === 1) {
+      r.populacao = Math.ceil(num(r.populacao) / 2)
+      for (const x of r.reservas) x.nivel = Math.ceil(num(x.nivel) / 2)
+    }
+  }
+  if (tipo === 'tragedia') {
+    if (faixa) moral(faixa === 1 ? 2 : 1)
+    else {
+      r.populacao = Math.max(0, num(r.populacao) - totalDe(r, 'Combustível'))
+      for (const x of r.reservas) if (x.tipo === 'Combustível') x.nivel = 0
+    }
+    if (faixa === 2) for (const c of r.construcoes) if (c.id === alvo) c.obra = 0
+    if (faixa === 4) for (const x of r.reservas) if (x.tipo === alvo) x.nivel = 0
+    if (faixa === 5) {
+      r.naturais = Math.max(0, num(r.naturais) - 1)
+      r.fartura = r.fartura.filter((t) => t !== alvo)
+    }
+  }
+  r.ultima = `${r.ultima} ${titulo}: ${lista[faixa][0]}.`.trim()
+  return r
 }

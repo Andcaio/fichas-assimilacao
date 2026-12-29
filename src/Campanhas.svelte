@@ -173,7 +173,7 @@
       <div class="faixa">{@render abas()}</div>
       <Npc campanha={aberta} id={partes[3]} enviar={enviarComo} />
     {:else if sub === 'refugios'}
-      <main class="pagina">{@render abas()}<Refugio campanha={aberta} id={partes[3]} /></main>
+      <main class="pagina">{@render abas()}<Refugio campanha={aberta} id={partes[3]} enviar={enviarComo('Assimilador')} /></main>
     {:else}
       <main class="pagina">{@render abas()}<Conflito campanha={aberta} id={partes[3]} enviar={enviarComo} /></main>
     {/if}

@@ -3,14 +3,15 @@
   import * as banco from './banco.js'
   import { confirmar } from './aviso.svelte.js'
   import RefugioCartao from './RefugioCartao.svelte'
+  import RefugioCrise from './RefugioCrise.svelte'
   import {
     MORAL, DEFESA, BELIGERANCIA, RECURSOS, COM_TIPO, CONSTRUCOES, NATURAIS, PORTES, novoRefugio, novaReserva, novaConstrucao, custoSugerido,
-    pronta, tetoPopulacao, estocado, trabalhadores, passarSemana, avisos, juntar, num, totalDe, tarefasDe, emObras, deGuarda, livres
+    pronta, tetoPopulacao, estocado, trabalhadores, passarSemana, avisos, juntar, num, totalDe, tarefasDe, emObras, deGuarda, livres, aplicarDesastre
   } from './refugio.js'
 
   // Um Refúgio, na mão do Assimilador: abre para ler e passar a semana; Editar abre os campos, que salvam sozinhos.
   // id = 'novo' (salva ao Criar) ou o id salvo
-  let { campanha, id } = $props()
+  let { campanha, id, enviar } = $props()
   const cid = campanha.id
   const rid = id // o salvamento atrasado ainda precisa deles depois de sair da tela
   const voltar = `#/campanhas/${cid}/refugios`
@@ -78,11 +79,11 @@
   const mudancas = $derived(r ? RECURSOS.map((t) => [t, totalDe(r, t), totalDe(previa.r, t)]).filter(([, a, b]) => a || b) : [])
   const sobrando = $derived(r ? livres(r) : 0)
   // Desfazer só vale enquanto nada mais mudou
-  let semanaAntes = $state.raw(null) // { antes, depois }
-  function passar() {
+  let ultimaAcao = $state.raw(null) // { antes, depois, onde: 'semana' | 'crise', para o botão ficar perto do que se fez }
+  function trocar(novo, onde) {
     const antes = $state.snapshot(r)
-    r = previa.r
-    semanaAntes = { antes, depois: JSON.stringify(r) }
+    r = novo
+    ultimaAcao = { antes, depois: JSON.stringify(r), onde }
   }
   const dados = (c) => CONSTRUCOES.find(([n]) => n === c.nome) ?? ['', '']
   const temQueima = $derived(r && (r.queimar || totalDe(r, 'Combustível') || totalDe(r, 'Biomassa')))
@@ -99,6 +100,9 @@
 </div>
 {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
 
+{#snippet desfazer(onde)}
+  {#if ultimaAcao?.onde === onde && ultimaAcao.depois === agora}<button type="button" class="secundario" onclick={() => ((r = ultimaAcao.antes), (ultimaAcao = null))}>Desfazer</button>{/if}
+{/snippet}
 {#snippet numero(rotulo, campo)}
   <label>{rotulo} <input class="campo" type="number" min="0" max="999" bind:value={r[campo]} /></label>
 {/snippet}
@@ -164,11 +168,13 @@
       {#if estocado(previa.r) > num(r.reservasMax)}As Reservas vão passar do teto: {estocado(previa.r)}/{num(r.reservasMax)}.{/if}
     </p>
     <div class="linha">
-      <button type="button" class="principal" disabled={sobrando < 0} onclick={passar}>Passar a semana</button>
-      {#if semanaAntes && semanaAntes.depois === agora}<button type="button" class="secundario" onclick={() => ((r = semanaAntes.antes), (semanaAntes = null))}>Desfazer</button>{/if}
+      <button type="button" class="principal" disabled={sobrando < 0} onclick={() => trocar(previa.r, 'semana')}>Passar a semana</button>
+      {@render desfazer('semana')}
     </div>
-    <p class="fraco">Na Crise, role 4d10, os jogadores eliminam um dado, e o total de símbolos diz o que acontece (pág. 106).</p>
   </section>
+
+  <RefugioCrise {r} {enviar} mesa={campanha.nome} onaplicar={(...qual) => trocar(aplicarDesastre($state.snapshot(r), ...qual), 'crise')} />
+  <div class="linha">{@render desfazer('crise')}</div>
 
   {#if r.notas}
     <section class="cartao">

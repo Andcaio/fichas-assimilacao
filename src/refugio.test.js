@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { novoRefugio, novaReserva, novaConstrucao, custoSugerido, passarSemana, estocado, tetoPopulacao, trabalhadores, totalDe, avisos, livres, tarefasDe } from './refugio.js'
+import { novoRefugio, novaReserva, novaConstrucao, custoSugerido, passarSemana, estocado, tetoPopulacao, trabalhadores, totalDe, avisos, livres, tarefasDe, faixaDe, intensidadeDe, escolhaDe, aplicarDesastre } from './refugio.js'
 
 const refugio = (reservas, campos = {}) => ({
   ...novoRefugio(), populacao: 2, moral: 4, reservas: Object.entries(reservas).map(([t, n]) => novaReserva(t, n)), ...campos
@@ -114,4 +114,31 @@ test('semana: queimar Combustível no lugar da Madeira; rebanho dobra no ciclo',
   assert.deepEqual([q.faltou, totalDe(q.r, 'Combustível')], [[], 0]) // faltam 6: gasta 2
   const bichos = refugio({ Animais: 4 }, { populacao: 0, semana: 26, construcoes: [feita('Fonte de Água')] })
   assert.equal(totalDe(passarSemana(bichos).r, 'Animais'), 8)
+})
+
+test('desastres: faixas pelo total de símbolos e intensidade da doença', () => {
+  assert.deepEqual(['', 'A', 'AA', 'ABC', 'AABC', 'ABBCC', 'AAAAAAAA'].map(faixaDe), [0, 0, 1, 2, 3, 4, 5])
+  assert.deepEqual(['BBC', 'AACB', 'CCB', ''].map(intensidadeDe), [0, 1, 2, 1])
+})
+
+test('Crise: baixa a Moral uma vez só, e a migração leva metade', () => {
+  const r = passarSemana(refugio({ Alimento: 9 }, { populacao: 5 })).r // falta Água e Madeira
+  assert.deepEqual([r.moral, r.crise, totalDe(r, 'Alimento')], [3, 1, 4])
+  const depois = aplicarDesastre(r, 'crise', 1)
+  assert.deepEqual([depois.moral, depois.crise, depois.populacao, totalDe(depois, 'Alimento')], [3, 0, 3, 2])
+  assert.equal(aplicarDesastre(depois, 'crise', 0).moral, 2) // esta não veio da semana
+  assert.equal(r.populacao, 5) // não mexe no original
+})
+
+test('Tragédia: cada faixa', () => {
+  const serraria = feita('Serraria')
+  const r = refugio({ Combustível: 3, Alimento: 5 }, { populacao: 8, naturais: 3, fartura: ['Água', 'Plantas'], construcoes: [serraria] })
+  const t = (faixa, alvo) => aplicarDesastre(r, 'tragedia', faixa, alvo)
+  assert.deepEqual([t(0).moral, t(0).populacao, totalDe(t(0), 'Combustível')], [4, 5, 0])
+  assert.equal(t(1).moral, 2)
+  assert.deepEqual([t(2, serraria.id).construcoes[0].obra, t(2, serraria.id).moral], [0, 3])
+  assert.deepEqual([totalDe(t(4, 'Alimento'), 'Alimento'), totalDe(t(4, 'Alimento'), 'Combustível')], [0, 3])
+  assert.deepEqual([t(5, 'Água').naturais, t(5, 'Água').fartura], [2, ['Plantas']])
+  assert.deepEqual(escolhaDe(r, 'tragedia', 4)[1].map(([v]) => v), ['Alimento', 'Combustível'])
+  assert.equal(escolhaDe({ ...r, construcoes: [] }, 'tragedia', 2), null)
 })
