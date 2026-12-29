@@ -61,6 +61,14 @@ export const listarMaterial = async (tabela, campanha) =>
 export const salvarMaterial = async (tabela, campanha, id, dados) =>
   ok(await supabase.from(tabela).upsert({ id, campanha, dados, atualizado: new Date().toISOString() }))
 export const apagarMaterial = async (tabela, id) => ok(await supabase.from(tabela).delete().eq('id', id))
+// entregas de itens do Assimilador: ficam aqui até o jogador pegar. jogador vazio = todas as da campanha (só o Assimilador recebe)
+export const entregar = async (campanha, jogador, item) => ok(await supabase.from('entregas').insert({ campanha, jogador, item }))
+export async function entregas(campanhas, jogador = '') {
+  const busca = supabase.from('entregas').select('id, campanha, jogador, item').in('campanha', campanhas).order('criada')
+  return ok(await (jogador ? busca.eq('jogador', jogador) : busca))
+}
+// true = saiu agora; false = já não estava lá (pega em outro aparelho, ou cancelada). Assim ninguém pega duas vezes
+export const tirarEntrega = async (id) => ok(await supabase.from('entregas').delete().eq('id', id).select('id')).length > 0
 // anotações: uma por pessoa e campanha; o banco só entrega a de quem escreveu
 export const minhaAnotacao = async (campanha) =>
   ok(await supabase.from('anotacoes').select('texto').eq('campanha', campanha).maybeSingle())?.texto ?? ''
@@ -118,6 +126,8 @@ const ERROS = [
   [/should be different/i, 'A senha nova precisa ser diferente da atual.'],
   [/rate limit/i, 'Muitas tentativas seguidas. Espere um pouco e tente de novo.'],
   [/invalid.*email|email.*invalid/i, 'Esse e-mail não parece válido.'],
+  [/public\.entregas/i, 'Falta criar a tabela de entregas: rode o supabase.sql no SQL Editor do Supabase.'],
+  [/entregas.*foreign key/i, 'Esse jogador não está mais na campanha.'],
   [/fetch|network/i, 'Sem conexão com o servidor. Confira a internet.']
 ]
 export const traduzir = (e) => ERROS.find(([re]) => re.test(e?.message ?? ''))?.[1] ?? e?.message ?? 'Algo deu errado.'

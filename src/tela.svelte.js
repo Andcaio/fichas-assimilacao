@@ -3,6 +3,15 @@ import { espalhar, limparRolagem } from './dados3d.js'
 
 export const tela = $state({ rolagens: [] })
 
+// busca agora, a cada 15 s com a aba à vista e ao voltar para ela; devolve como parar
+export function repetir(buscar) {
+  const seVisivel = () => document.hidden || buscar()
+  buscar()
+  const relogio = setInterval(seVisivel, 15000)
+  document.addEventListener('visibilitychange', seVisivel)
+  return () => (clearInterval(relogio), document.removeEventListener('visibilitychange', seVisivel))
+}
+
 const DURACAO = 5200 // ms na tela, contando a queda
 let proximo = 0
 

@@ -223,6 +223,31 @@ create policy "so quem escreveu" on public.anotacoes for all to authenticated
   using (autor = auth.uid())
   with check (autor = auth.uid() and (public.eh_mestre(campanha) or public.eh_jogador(campanha)));
 
+-- ===== Entregas de itens =====
+-- O Assimilador manda um item para um jogador da mesa; só os dois veem. O jogador pega (apaga a linha e põe o item
+-- na própria ficha): o Assimilador continua sem escrever nas fichas dos outros.
+create table if not exists public.entregas (
+  id uuid primary key default gen_random_uuid(),
+  campanha uuid not null,
+  jogador uuid not null,
+  item jsonb not null check (jsonb_typeof(item) = 'object' and pg_column_size(item) <= 8000),
+  criada timestamptz not null default now(),
+  foreign key (campanha, jogador) references public.campanha_jogadores (campanha, jogador) on delete cascade
+);
+create index if not exists entregas_vaga on public.entregas (campanha, jogador);
+revoke all on public.entregas from anon, authenticated;
+grant select, insert, delete on public.entregas to authenticated;
+alter table public.entregas enable row level security;
+drop policy if exists "mestre ou destinatario le" on public.entregas;
+drop policy if exists "mestre entrega" on public.entregas;
+drop policy if exists "jogador pega ou mestre cancela" on public.entregas;
+create policy "mestre ou destinatario le" on public.entregas for select to authenticated
+  using (jogador = auth.uid() or public.eh_mestre(campanha));
+create policy "mestre entrega" on public.entregas for insert to authenticated
+  with check (public.eh_mestre(campanha));
+create policy "jogador pega ou mestre cancela" on public.entregas for delete to authenticated
+  using (jogador = auth.uid() or public.eh_mestre(campanha));
+
 -- ===== Dados 3D ao vivo =====
 -- O site manda cada rolagem num canal privado do Realtime chamado "dados:<id da campanha>".
 -- Só o Assimilador e os jogadores daquela campanha ouvem e enviam nesse canal.

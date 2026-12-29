@@ -168,7 +168,7 @@
                   bind:value={() => item.usos ?? null, (v) => (item.usos = v == null ? null : Math.min(99, Math.max(0, Math.floor(v))))}
                 />
               </label>
-              <label class="largo">Observação <input class="campo" maxlength="200" bind:value={item.nota} placeholder="Munição, efeito do Artefato…" /></label>
+              <label class="largo">Observação <input class="campo" maxlength="1000" bind:value={item.nota} placeholder="Munição, efeito do Artefato…" /></label>
               <div class="largo linha botoes">
                 {#if item.usos != null}<button class="principal" disabled={!item.usos || !item.qualidade} onclick={() => item.usos--}>{item.usos ? 'Usar 1' : 'Acabou'}</button>{/if}
                 <button class="secundario" disabled={!item.qualidade} onclick={() => desgastar(item)}>+1 Pressão no item</button>

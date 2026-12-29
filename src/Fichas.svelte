@@ -9,6 +9,7 @@
   import ChatMesa from './ChatMesa.svelte'
   import DadosNaTela from './DadosNaTela.svelte'
   import { ligarMesa, daMesa } from './tela.svelte.js'
+  import Entregas from './Entregas.svelte'
   import OpcoesDados from './OpcoesDados.svelte'
   import { lembrar } from './recentes.js'
   import { novaFicha, atualizar, encerrarCriacao, INSTINTOS, perdido } from './regras.js'
@@ -293,6 +294,12 @@
   {#if fichas[aberta].escrita}
     <Escrita bind:ficha={fichas[aberta]} />
   {:else}
+    {#if painel && mesas.length && !perdido(fichas[aberta])}
+      {#key id}
+        {@const fid = id}
+        <Entregas campanhas={mesas.map((c) => c.id)} jogador={usuario.id} onpegar={(item) => fichas.find((f) => f.id === fid)?.itens.push(item)} />
+      {/key}
+    {/if}
     <Painel bind:ficha={fichas[aberta]} editando={!painel} onenviar={mesa ? enviarAoChat : null} mesa={mesa?.nome} trocar={mesa ? `#/campanhas/${mesa.id}` : ''} />
   {/if}
   {#if chatAberto && mesa}<ChatMesa campanha={mesa} nick={nomeDe(usuario)} personagem={fichas[aberta]?.nome} onfechar={() => (chatAberto = false)} />{/if}

@@ -286,6 +286,21 @@ test('Artefatos: mochila maior e resistência ao desgaste', () => {
   for (const [, escassez, nota] of ARTEFATOS) assert.ok(escassez <= 4 && nota.length <= 200) // 200 = limite do campo Observação
 })
 
+test('criar Artefato: a Escassez soma as categorias e as Características mudam o item', () => {
+  const molotov = montarItem(' Coquetel molotov ', { Frágil: 1, Improvisado: 1, 'Uso Único': 1, Inflamável: 1 })
+  assert.deepEqual([molotov.nome, molotov.escassez, molotov.usos, molotov.resistencia], ['Coquetel molotov', 1, 1, -1]) // exemplo da pág. 97
+  const bolsa = montarItem('Bolsa', { Espaçoso: 2, Pesado: 1 })
+  assert.deepEqual([bolsa.escassez, bolsa.extra, bolsa.espacos], [1, 4, 2])
+  assert.equal(montarItem('Kit', { Medicinal: 1, 'Uso Único': 1 }).usos, 1)
+  assert.equal(montarItem('Pau', { Improvisado: 1 }).escassez, 0) // a escala vai de 0 a 6
+  assert.equal(montarItem('Bomba', { Explosivo: 1, Armadura: 1 }).escassez, 6)
+  const faca = montarItem('Faca', {}, 1, 4)
+  assert.deepEqual([faca.escassez, faca.qualidade, faca.espacos, faca.nota, faca.usos], [1, 4, 1, '', undefined])
+  assert.deepEqual([0, 1, 2, 5].map((e) => Object.values(custoCriar(e))), [[0, 0], [1, 0], [2, 1], [5, 2]])
+  assert.equal(impedida('Uso Único', { Explosivo: 1 }), 'Explosivo')
+  assert.equal(impedida('Uso Único', { Frágil: 1 }), undefined)
+})
+
 test('ficha antiga: os quadradinhos do inventário viram itens', () => {
   const velha = (pacote, n) => ({ ...novaFicha(), itens: undefined, pacote, inventario: Array.from({ length: 10 }, (_, i) => i < n) })
   const f = atualizar(velha('Nômade', 7))
@@ -427,7 +442,7 @@ test('processo de mutação: sem símbolos não abre; Clareza anula as Pressões
   assert.equal(new Set(f.mutacao.cartas.map(String)).size, 13)
 })
 
-import { perdido, totalPressoes, confirmarPerda, ARTEFATOS, novoArtefato, capacidade, novoItem, desgastar, mudarQualidade, oficina, espacosUsados, PACOTES } from './regras.js'
+import { montarItem, custoCriar, impedida, perdido, totalPressoes, confirmarPerda, ARTEFATOS, novoArtefato, capacidade, novoItem, desgastar, mudarQualidade, oficina, espacosUsados, PACOTES } from './regras.js'
 
 test('10 Pressões (Inoportunas + teste em andamento) perdem o Infectado; Clareza antes do repouso evita', () => {
   const f = novaFicha()
