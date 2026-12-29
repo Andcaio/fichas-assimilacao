@@ -39,7 +39,8 @@
   let erro = $state('')
   let feito = $state('')
   let ocupado = $state(false)
-  const buscar = () => banco.entregas([campanha.id]).then((l) => (esperando = l), (e) => (erro = banco.traduzir(e)))
+  let erroBusca = $state('') // some sozinho quando a lista volta a chegar
+  const buscar = () => banco.entregas([campanha.id]).then((l) => ((esperando = l), (erroBusca = '')), (e) => (erroBusca = banco.traduzir(e)))
   $effect(() => repetir(buscar))
 
   async function mandar(e) {
@@ -142,7 +143,7 @@
   <label class="avisar"><input type="checkbox" bind:checked={avisar} /> Avisar a mesa no chat (sem marcar, só o jogador vê)</label>
   <div class="linha"><button class="principal" disabled={ocupado}>{ocupado ? 'Enviando…' : 'Enviar'}</button></div>
   {#if feito}<p class="ok" role="status">{feito}</p>{/if}
-  {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
+  {#if erro || erroBusca}<p class="erro" role="alert">{erro || erroBusca}</p>{/if}
 </form>
 
 {#if esperando?.length}

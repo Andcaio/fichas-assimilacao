@@ -14,21 +14,35 @@
   $effect(() => {
     const ids = chave.split(' ')
     let vale = true
-    const parar = repetir(() => banco.entregas(ids, jogador).then((l) => vale && !ocupado && (lista = l), () => {})) // falhou: tenta na próxima
+    const parar = repetir(() =>
+      banco.entregas(ids, jogador).then((l) => {
+        if (!vale || ocupado) return
+        if (duvida && !l.some((x) => x.id === duvida.id)) receber(duvida) // saiu do banco: o pedido tinha chegado
+        else if (duvida) erro = '' // ainda está lá: é só clicar de novo
+        duvida = null
+        lista = l
+      }, () => {}) // falhou: tenta na próxima
+    )
     return () => ((vale = false), parar())
   })
 
+  let duvida = null // a entrega cujo Pegar falhou sem dizer se o banco chegou a tirá-la
+  function receber(e) {
+    onpegar(novoItem('', { ...$state.snapshot(e.item), id: e.id, onde: 'mochila' }))
+    pego = e.item.nome
+    erro = ''
+  }
   // sai da entrega antes de entrar na mochila: em dois aparelhos, só um consegue pegar
   async function pegar(e) {
     ocupado = true
     erro = pego = ''
     try {
-      if (await banco.tirarEntrega(e.id)) {
-        onpegar(novoItem('', { ...$state.snapshot(e.item), id: e.id, onde: 'mochila' }))
-        pego = e.item.nome
-      } else erro = 'Esse item não está mais disponível.'
+      if ((await banco.tirarEntrega(e.id)) || duvida?.id === e.id) receber(e)
+      else erro = 'Esse item não está mais disponível.'
+      duvida = null
       lista = lista.filter((x) => x.id !== e.id)
     } catch (x) {
+      duvida = $state.snapshot(e)
       erro = banco.traduzir(x)
     }
     ocupado = false

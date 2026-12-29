@@ -243,7 +243,7 @@ export const DESASTRES = {
   tragedia: ['Tragédia', [
     ['Explosão', 'Só se houver Combustível: ele explode, mata 1 de População por nível e destrói as Construções próximas que você escolher (tire a obra delas em Editar). Nenhum Infectado morre.'],
     ['Assassinato', 'Alguém querido é morto, e a Moral cai mais 1. Se o culpado for achado e punido, ou se acreditarem nisso, esse nível volta e a Moral fica em 1 no mínimo.'],
-    ['Desabamento', 'Uma das Construções mais usadas cai. Limpar os destroços pede 1 semana de 1 de População por ponto de obra que ela custou.'],
+    ['Desabamento', 'Uma das Construções mais usadas cai. Limpar os destroços pede 1 semana de 1 de População por ponto de obra que ela custou. Se for Fortificação ou Centro Comunitário, a Defesa ou a Moral que ela dava também cai 1.'],
     ['Tempestade', 'Toda Construção de Madeira se estraga e precisa de 2 pontos de obra: em Editar, tire 2 da obra feita de cada uma.'],
     ['Reserva perdida', 'Praga, contaminação ou outro desastre acaba com tudo o que havia de um Recurso.'],
     ['Região esgotada', 'Os Recursos Naturais caem 1 na Região, e os jogadores escolhem uma fartura que se perde.']
@@ -294,7 +294,13 @@ export function aplicarDesastre(antes, tipo, faixa, alvo = '') {
       r.populacao = Math.max(0, num(r.populacao) - totalDe(r, 'Combustível'))
       for (const x of r.reservas) if (x.tipo === 'Combustível') x.nivel = 0
     }
-    if (faixa === 2) for (const c of r.construcoes) if (c.id === alvo) c.obra = 0
+    const caiu = faixa === 2 && r.construcoes.find((c) => c.id === alvo)
+    if (caiu) {
+      caiu.obra = 0
+      delete r.trabalho[alvo] // quem a construiu não volta sozinho para a obra
+      if (caiu.nome === 'Fortificação') r.defesa = Math.max(0, num(r.defesa) - 1)
+      if (caiu.nome === 'Centro Comunitário') moral(1)
+    }
     if (faixa === 4) for (const x of r.reservas) if (x.tipo === alvo) x.nivel = 0
     if (faixa === 5) {
       r.naturais = Math.max(0, num(r.naturais) - 1)

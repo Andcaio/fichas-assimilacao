@@ -137,6 +137,11 @@ test('Tragédia: cada faixa', () => {
   assert.deepEqual([t(0).moral, t(0).populacao, totalDe(t(0), 'Combustível')], [4, 5, 0])
   assert.equal(t(1).moral, 2)
   assert.deepEqual([t(2, serraria.id).construcoes[0].obra, t(2, serraria.id).moral], [0, 3])
+  const forte = { ...feita('Fortificação'), id: 'forte' }
+  const centro = { ...feita('Centro Comunitário'), id: 'centro' }
+  const q = (id) => aplicarDesastre({ ...r, defesa: 3, construcoes: [forte, centro], trabalho: { [id]: 2, plantar: 1 } }, 'tragedia', 2, id)
+  assert.deepEqual([q('forte').defesa, q('forte').moral, q('forte').trabalho], [2, 3, { plantar: 1 }])
+  assert.deepEqual([q('centro').defesa, q('centro').moral], [3, 2])
   assert.deepEqual([totalDe(t(4, 'Alimento'), 'Alimento'), totalDe(t(4, 'Alimento'), 'Combustível')], [0, 3])
   assert.deepEqual([t(5, 'Água').naturais, t(5, 'Água').fartura], [2, ['Plantas']])
   assert.deepEqual(escolhaDe(r, 'tragedia', 4)[1].map(([v]) => v), ['Alimento', 'Combustível'])
