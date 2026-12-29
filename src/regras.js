@@ -709,6 +709,38 @@ export function mudarQualidade(item, nivel) {
   item.desgaste = 0
 }
 
+// Efeitos com vezes contadas (págs. 95 e 98): [período, vezes, dá para usar outra vez perdendo 1 nível de Qualidade].
+// O item tem o efeito se a Observação traz "Letal:" etc., como nos Artefatos do livro e nos criados pelo Assimilador
+const LIMITADOS = { Letal: ['dia', 1, true], Eficiente: ['dia', 1, true], Protetivo: ['cena', 1, true], Armadura: ['cena', 3, false] }
+// 'Qualidade' = o Sucesso a mais dos itens acima do Padrão, por sessão. gastos = { efeito: vezes usadas no período }
+export function efeitosContados(item) {
+  if (!item.qualidade) return []
+  const lista = Object.entries(LIMITADOS).filter(([n]) => new RegExp(`(^|\\s)${n}:`).test(item.nota))
+  if (item.qualidade > 3) lista.push(['Qualidade', ['sessão', item.qualidade - 3, false]])
+  return lista.map(([nome, [periodo, vezes, extra]]) => {
+    const usou = item.gastos?.[nome] ?? 0
+    // baixa a Qualidade: a vez extra e, na Armadura, a terceira da cena
+    const custa = (n) => (extra && n > vezes) || (nome === 'Armadura' && n === vezes)
+    return {
+      nome, periodo, vezes, usou,
+      pode: usou < vezes + (extra ? 1 : 0),
+      custa: custa(usou + 1),
+      volta: usou > 0 && !custa(usou) // engano: só devolve o que não mexeu na Qualidade
+    }
+  })
+}
+export function usarEfeito(item, nome) {
+  const e = efeitosContados(item).find((x) => x.nome === nome)
+  if (!e?.pode) return
+  item.gastos = { ...item.gastos, [nome]: e.usou + 1 }
+  if (e.custa) mudarQualidade(item, item.qualidade - 1)
+}
+function liberarEfeitos(f, ...periodos) {
+  for (const item of f.itens) {
+    if (item.gastos) item.gastos = Object.fromEntries(Object.entries(item.gastos).filter(([n]) => !periodos.includes(LIMITADOS[n]?.[0] ?? 'sessão')))
+  }
+}
+
 // o que dá para fazer num teste com Manufaturas (pág. 95): recuperar um nível perdido custa AA; passar do que já teve, AABB.
 // Tirar só o desgaste não está no livro: segue o custo de recuperar. nivel = a Qualidade se der certo; mudar zera o desgaste
 export function oficina(item) {
@@ -836,7 +868,15 @@ export function tempoRecuperacao(f) {
   const n = nivel && nivel + (f.tratamento ?? 0)
   return n >= 5 ? 'repouso' : n >= 3 ? 'semana' : null
 }
-export const fimDeCena = (f) => (f.assPontos = f.ass ?? 0) // pág. 60
+export function fimDeCena(f) {
+  f.assPontos = f.ass ?? 0 // pág. 60
+  liberarEfeitos(f, 'cena')
+}
+export function novaSessao(f) {
+  f.origensUsadas = []
+  f.reparou = false
+  liberarEfeitos(f, 'sessão')
+}
 // Repouso completo (págs. 60 e 67): 1 + Resolução de Determinação e, se já for o tempo, 1 + Potência de Saúde.
 // Uma semana vale 7 repousos, mais a Recuperação semanal
 export function descansar(f, semana = false) {
@@ -847,6 +887,7 @@ export function descansar(f, semana = false) {
   else if (tempo === 'semana' && semana) regenerar(f, cura)
   f.det = limitar((f.det ?? 0) + dias * (1 + f.instintos['Resolução']), 10 - (f.ass ?? 0))
   fimDeCena(f)
+  liberarEfeitos(f, 'dia')
 }
 
 // Símbolos dos dados mantidos, já sem os Sucessos da penalidade e as Adaptações gastas para ignorá-la

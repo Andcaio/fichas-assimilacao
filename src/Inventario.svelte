@@ -1,7 +1,7 @@
 <script>
   import { tick } from 'svelte'
   import { confirmar } from './aviso.svelte.js'
-  import { INSTINTOS, QUALIDADES, ESCASSEZ, LUGARES, ARTEFATOS, novoArtefato, novoItem, espacosUsados, capacidade, pressoesParaCair, desgastar, mudarQualidade, oficina } from './regras.js'
+  import { INSTINTOS, QUALIDADES, ESCASSEZ, LUGARES, ARTEFATOS, novoArtefato, novoItem, espacosUsados, capacidade, pressoesParaCair, desgastar, mudarQualidade, oficina, efeitosContados, usarEfeito } from './regras.js'
 
   // Equipamentos (págs. 94 e 95): nome, Qualidade, Escassez, onde está e quantos espaços ocupa.
   // onrolar(instinto) prepara a rolagem com Manufaturas; sem ele (editando), não aparece.
@@ -78,6 +78,7 @@
     mudarQualidade(item, nivel)
     ficha.reparou = true
   }
+  const VOLTA = { dia: 'no repouso', cena: 'no fim da cena', sessão: 'na nova sessão' }
   const focar = (campo) => campo.value || campo.focus() // item novo: já começa a digitar
 </script>
 
@@ -128,6 +129,20 @@
             </small>
             {#if item.nota}<small class="nota">{item.nota}</small>{/if}
           </button>
+          {#if !travado && efeitosContados(item).length}
+            <div class="linha efeitos">
+              {#each efeitosContados(item) as e}
+                {@const nome = e.nome === 'Qualidade' ? '+1 Sucesso' : e.nome}
+                <span>
+                  <button class="instinto" disabled={!e.pode} onclick={() => usarEfeito(item, e.nome)}>
+                    {#if !e.pode}{nome} <small>volta {VOLTA[e.periodo]}</small>
+                    {:else}Usar {nome} <small>{e.usou < e.vezes ? `${e.vezes - e.usou} de ${e.vezes} por ${e.periodo}` : 'de novo'}{#if e.custa}<b class="cheio">{' · −1 Qualidade'}</b>{/if}</small>{/if}
+                  </button>
+                  {#if e.volta}<button class="instinto" title="Para corrigir um clique errado" aria-label="Devolver 1 uso de {nome}" onclick={() => item.gastos[e.nome]--}>↶</button>{/if}
+                </span>
+              {/each}
+            </div>
+          {/if}
           {#if aberto === item.id && !travado}
             <div class="campos">
               <label class="largo">Nome <input class="campo" maxlength="80" bind:value={item.nome} use:focar /></label>
@@ -351,6 +366,13 @@
   }
   .nota {
     color: var(--texto-2);
+  }
+  .efeitos {
+    padding: 0 12px 10px;
+  }
+  .efeitos button:disabled {
+    opacity: 0.6;
+    cursor: default;
   }
   .campos {
     padding: 4px 12px 12px;
