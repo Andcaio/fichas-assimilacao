@@ -209,7 +209,7 @@
     fichas[aberta].travada = false
   }
   async function cancelar() {
-    const mudou = JSON.stringify(copia) !== JSON.stringify($state.snapshot(fichas[aberta]))
+    const mudou = JSON.stringify(paraBanco(copia)) !== JSON.stringify(paraBanco(fichas[aberta])) // sem a trava, que o Editar sempre muda
     if (mudou && !(await confirmar('Descartar alterações?', 'O que você mudou desde que clicou em Editar será perdido.', { sim: 'Descartar', nao: 'Continuar editando', perigo: true }))) return
     fichas[aberta] = copia
     copia = null
