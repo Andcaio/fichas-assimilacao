@@ -1,12 +1,7 @@
-<script module>
-  // o que ficou por salvar ao sair da tela, por Refúgio: { json, envio, parar }. Quem reabre continua daqui,
-  // e a tela antiga para de tentar, senão ela gravaria a versão dela por cima
-  const pendentes = new Map()
-</script>
-
 <script>
   import { onDestroy } from 'svelte'
   import * as banco from './banco.js'
+  import { tela } from './tela.svelte.js'
   import { confirmar } from './aviso.svelte.js'
   import RefugioCartao from './RefugioCartao.svelte'
   import RefugioCrise from './RefugioCrise.svelte'
@@ -27,16 +22,11 @@
   let original = $state('')
   let erro = $state('')
   let salvando = $state(false)
-  const pendente = pendentes.get(rid)
   if (rid === 'novo') r = novoRefugio()
-  else if (pendente) {
-    pendente.parar()
-    Promise.resolve(pendente.envio).then(() => (r = JSON.parse(pendente.json))) // original vazio: salva de novo
-  } else
-    banco.listarMaterial('refugios', cid).then(
-      (l) => {
-        const achado = l.find((x) => x.id === rid)
-        r = achado ? { ...novoRefugio(), ...achado.dados } : false
+  else
+    banco.abrirMaterial('refugios', cid, rid).then(
+      (dados) => {
+        r = dados ? { ...novoRefugio(), ...dados } : false
         original = JSON.stringify(r)
       },
       (e) => (erro = banco.traduzir(e))
@@ -48,39 +38,27 @@
   $effect(() => {
     if (r && agora !== original && rid !== 'novo') guardar()
   })
-  let parado = false // outra tela assumiu, ou está sendo apagado
-  function guardar(ms = 800) {
+  function guardar() {
     clearTimeout(espera)
-    if (parado) return
-    espera = setTimeout(() => (salvando ? guardar() : salvar()), ms)
+    espera = setTimeout(() => (salvando ? guardar() : salvar()), 800)
   }
-  let envio = null // o salvamento em andamento; nunca rejeita
-  const salvar = (novo = rid) => (envio = gravar(novo))
-  async function gravar(novo) {
+  async function salvar(novo = rid) {
     salvando = true
     erro = ''
     const json = JSON.stringify(r)
     try {
       await banco.salvarMaterial('refugios', cid, novo, JSON.parse(json))
       original = json
-      if (meu && meu === pendentes.get(rid) && meu.json === json) pendentes.delete(rid)
     } catch (e) {
       erro = banco.traduzir(e)
-      if (rid !== 'novo') guardar(15000) // tenta de novo; mudança nova tenta antes
     }
     salvando = false
     return !erro
   }
-  // saiu da tela com algo por salvar: salva já, para a lista e a próxima abertura não verem a versão velha
-  let meu = null
+  // saiu da tela com algo por salvar: salva já
   onDestroy(() => {
-    if (rid === 'novo') return
-    if (pendente && pendentes.get(rid) === pendente) pendentes.delete(rid) // esta tela já assumiu o que havia
-    if (!r) return pendente && pendentes.set(rid, pendente) // saiu antes de assumir
-    if (!mudou) return
-    meu = { json: agora, get envio() { return envio }, parar: () => ((parado = true), clearTimeout(espera)) }
-    pendentes.set(rid, meu)
-    guardar(0)
+    clearTimeout(espera)
+    if (mudou && rid !== 'novo') salvar()
   })
   async function criar(e) {
     e.preventDefault()
@@ -89,17 +67,13 @@
   }
   async function apagar() {
     if (!(await confirmar('Apagar o Refúgio?', `"${r.nome || 'Sem nome'}" será apagado. Não dá para desfazer.`, { sim: 'Apagar', perigo: true }))) return
-    parado = true
     clearTimeout(espera)
-    await envio // senão ele chegaria depois e recriaria o Refúgio
     try {
       await banco.apagarMaterial('refugios', rid)
       original = agora // nada mais a salvar
       location.hash = voltar.slice(1)
     } catch (e) {
-      parado = false
       erro = banco.traduzir(e)
-      if (mudou) guardar()
     }
   }
 
@@ -128,7 +102,7 @@
 
 <div class="linha topo">
   <a class="ir campanha" href={voltar}><span class="seta" aria-hidden="true">←</span> Refúgios</a>
-  {#if r && rid !== 'novo'}<small>{salvando ? 'Salvando…' : erro ? 'Não salvo ainda' : mudou ? 'Salvando em instantes…' : '✓ Salvo'}</small>
+  {#if r && rid !== 'novo'}<small>{salvando ? 'Salvando…' : erro ? 'Não salvo ainda' : mudou ? 'Salvando em instantes…' : tela.esperando ? 'Guardado neste navegador' : '✓ Salvo'}</small>
     <span class="botoes"><button type="button" class={editando ? 'principal' : 'secundario'} onclick={() => ((editando = !editando), scrollTo(0, 0))}>{editando ? 'Concluir edição' : 'Editar'}</button></span>
   {/if}
 </div>

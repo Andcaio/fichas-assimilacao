@@ -8,12 +8,12 @@
   import Inicio from './Inicio.svelte'
   import ChatMesa from './ChatMesa.svelte'
   import DadosNaTela from './DadosNaTela.svelte'
-  import { ligarMesa, daMesa } from './tela.svelte.js'
+  import { ligarMesa, daMesa, tela } from './tela.svelte.js'
   import Entregas from './Entregas.svelte'
   import OpcoesDados from './OpcoesDados.svelte'
   import { lembrar } from './recentes.js'
   import { novaFicha, atualizar, encerrarCriacao, INSTINTOS, perdido } from './regras.js'
-  import { temBanco, baixar, enviar, apagar, paraBanco, mesclar, campanhas, escolherFicha, enviarRolagem, nomeDe, traduzir, canalDados } from './banco.js'
+  import { temBanco, baixar, enviar, apagar, paraBanco, mesclar, campanhas, escolherFicha, enviarRolagem, nomeDe, traduzir, canalDados, pendencias } from './banco.js'
 
   // usuario = conta logada (null sem banco). Cada conta tem a sua cópia local, para quem divide o
   // computador não ver nem enviar as fichas do outro.
@@ -105,6 +105,7 @@
   const marcadas = new Set() // as que mudaram nesse meio tempo
   const enviadas = new Map() // id -> JSON que o banco tem
   const timers = new Map()
+  let fichasEsperando = $state(false) // há ficha mudada que não conseguiu ir
 
   async function sincronizar() {
     // com uma ficha aberta, não troca ela por baixo de quem está usando; a 1ª vez precisa rodar, senão
@@ -120,14 +121,21 @@
       fichas = mesclar($state.snapshot(fichas), remotas, pendentes)
       estadoBanco = 'ok'
       sincronizou = true
+      if (!pendentes.size) fichasEsperando = false
     } catch (e) {
       console.error(e)
       estadoBanco = 'erro'
+      if (pendentes.size) fichasEsperando = true
     }
   }
   sincronizar()
+  // NPCs, Conflitos, Refúgios e anotações que não foram: a cada 15 s, ao abrir o site e quando a internet volta
+  if (temBanco && usuario) {
+    pendencias.ligar(CHAVE + ':material:', (v) => (tela.esperando = v))
+    pendencias.reenviar()
+  }
   $effect(() => {
-    const t = setInterval(sincronizar, 15000)
+    const t = setInterval(() => (sincronizar(), pendencias.reenviar()), 15000)
     return () => clearInterval(t)
   })
 
@@ -166,10 +174,12 @@
         }
         if (f) f.nuvem = true
         if (!f || JSON.stringify(paraBanco(f)) === json) pendentes.delete(id), guardarPendentes()
+        if (!pendentes.size) fichasEsperando = false
         estadoBanco = 'ok'
       } catch (e) {
         console.error(e)
         estadoBanco = 'erro'
+        fichasEsperando = true
         timers.set(id, setTimeout(() => agendar(id, json), 15000)) // tenta de novo; mudança nova cancela este
       }
     }, 800))
@@ -249,11 +259,16 @@
 </script>
 
 <DadosNaTela />
+{#if fichasEsperando || tela.esperando}
+  <p class="esperando" role="status">Sem conexão. O que você mudou está guardado neste navegador e vai sozinho quando ela voltar.</p>
+{/if}
 
 <!-- outra aba salvou: recarrega para não sobrescrever com dados velhos -->
 <svelte:window
   onhashchange={mudouHash}
   onfocus={sincronizar}
+  ononline={() => (sincronizar(), pendencias.reenviar())}
+  onbeforeunload={(e) => pendencias.soNaMemoria() && e.preventDefault()}
   onstorage={(e) => e.key === CHAVE && (fichas = ler(e.newValue))}
 />
 
@@ -355,6 +370,23 @@
 </dialog>
 
 <style>
+  .esperando {
+    position: fixed;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%);
+    z-index: 30;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    margin: 0;
+    padding: 8px 14px;
+    border: 1px solid var(--destaque);
+    border-radius: 8px;
+    background: var(--cartao);
+    color: var(--texto);
+    font: 0.85rem/1.35 system-ui, sans-serif;
+  }
   nav {
     max-width: 1240px;
     margin: 0 auto;

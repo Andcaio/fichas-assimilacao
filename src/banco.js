@@ -2,6 +2,7 @@
 // quem garante isso são as regras do banco (supabase.sql), não esta tela.
 // Sem VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY no .env.local, o site salva só no navegador, sem login.
 import { createClient } from '@supabase/supabase-js'
+import { criarPendencias } from './pendencias.js'
 
 const env = import.meta.env ?? {} // no node --test não existe import.meta.env
 export const temBanco = !!(env.VITE_SUPABASE_URL && env.VITE_SUPABASE_ANON_KEY)
@@ -55,26 +56,25 @@ export const tirarDaMesa = async (campanha, jogador) =>
 export const apagarCampanha = async (id) => ok(await supabase.from('campanhas').delete().eq('id', id))
 // mestre: nome, descricao e capa
 export const editarCampanha = async (id, campos) => ok(await supabase.from('campanhas').update(campos).eq('id', id))
-// gravações uma de cada vez, na ordem; ler espera as que estão a caminho. Sem isso, reabrir logo depois de sair traria a
-// versão velha, e um salvamento atrasado recriaria o que foi apagado
-export function criarFila() {
-  let fim = Promise.resolve()
-  return {
-    gravar: (fazer) => {
-      const vez = fim.then(fazer)
-      fim = vez.catch(() => {}) // a que falhou não trava as próximas
-      return vez
-    },
-    ler: (fazer) => fim.then(fazer)
-  }
-}
-const material = criarFila()
+// o que se salva por aqui não se perde sem internet (pendencias.js). salvar devolve true = o banco tem; false = guardado
+// neste navegador, vai sozinho depois
+export const pendencias = criarPendencias(async (tabela, linha) => {
+  // saiu da conta: iria como visitante, o banco recusaria e a mudança se perderia. Fica guardada até entrar de novo
+  if (!(await supabase.auth.getSession()).data.session) throw new Error('sem login')
+  return ok(await supabase.from(tabela).upsert(linha))
+})
 // material do Assimilador ('conflitos', 'npcs' ou 'refugios'): o banco só entrega ao mestre da campanha
-export const listarMaterial = (tabela, campanha) =>
-  material.ler(async () => ok(await supabase.from(tabela).select('id, dados, atualizado').eq('campanha', campanha).order('atualizado', { ascending: false })))
-export const salvarMaterial = (tabela, campanha, id, dados) =>
-  material.gravar(async () => ok(await supabase.from(tabela).upsert({ id, campanha, dados, atualizado: new Date().toISOString() })))
-export const apagarMaterial = (tabela, id) => material.gravar(async () => ok(await supabase.from(tabela).delete().eq('id', id)))
+export const listarMaterial = async (tabela, campanha) =>
+  pendencias.porCima(
+    await pendencias.ler(async () => ok(await supabase.from(tabela).select('id, dados, atualizado').eq('campanha', campanha).order('atualizado', { ascending: false }))),
+    tabela,
+    campanha
+  )
+// os dados de um só, ou null se não existe mais. O que espera envio abre daqui, até sem internet
+export const abrirMaterial = async (tabela, campanha, id) =>
+  (pendencias.pendente(id) ?? (await listarMaterial(tabela, campanha)).find((x) => x.id === id))?.dados ?? null
+export const salvarMaterial = (tabela, campanha, id, dados) => pendencias.salvar(id, tabela, { id, campanha, dados, atualizado: new Date().toISOString() })
+export const apagarMaterial = (tabela, id) => pendencias.apagar(id, async () => ok(await supabase.from(tabela).delete().eq('id', id)))
 // o que os jogadores leem dos Refúgios que o Assimilador mostra
 export const refugiosDaMesa = async (campanha) => ok(await supabase.rpc('refugios_da_mesa', { c: campanha }))
 // entregas de itens do Assimilador: ficam aqui até o jogador pegar. jogador vazio = todas as da campanha (só o Assimilador recebe)
@@ -87,9 +87,10 @@ export async function entregas(campanhas, jogador = '') {
 export const tirarEntrega = async (id) => ok(await supabase.from('entregas').delete().eq('id', id).select('id')).length > 0
 // anotações: uma por pessoa e campanha; o banco só entrega a de quem escreveu
 export const minhaAnotacao = async (campanha) =>
-  ok(await supabase.from('anotacoes').select('texto').eq('campanha', campanha).maybeSingle())?.texto ?? ''
-export const salvarAnotacao = async (campanha, autor, texto) =>
-  ok(await supabase.from('anotacoes').upsert({ campanha, autor, texto, atualizado: new Date().toISOString() }))
+  (pendencias.pendente('notas-' + campanha) ??
+    (await pendencias.ler(async () => ok(await supabase.from('anotacoes').select('texto').eq('campanha', campanha).maybeSingle()))))?.texto ?? ''
+export const salvarAnotacao = (campanha, autor, texto) =>
+  pendencias.salvar('notas-' + campanha, 'anotacoes', { campanha, autor, texto, atualizado: new Date().toISOString() })
 
 // chat de rolagens da campanha: as últimas, da mais antiga para a mais nova
 export const rolagens = async (campanha) =>

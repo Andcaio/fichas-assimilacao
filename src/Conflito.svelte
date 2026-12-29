@@ -2,6 +2,7 @@
   import { confirmar } from './aviso.svelte.js'
   import { onDestroy, tick } from 'svelte'
   import * as banco from './banco.js'
+  import { tela } from './tela.svelte.js'
   import ConflitoJogo from './ConflitoJogo.svelte'
   import Grupo from './Grupo.svelte'
   import CampoTexto from './CampoTexto.svelte'
@@ -24,10 +25,9 @@
     c = novoConflito()
     original = JSON.stringify(c)
   } else {
-    banco.listarMaterial('conflitos', campanha.id).then(
-      (lista) => {
-        const achado = lista.find((x) => x.id === id)
-        c = achado ? completar({ ...novoConflito(), ...achado.dados }) : false
+    banco.abrirMaterial('conflitos', cid, id).then(
+      (dados) => {
+        c = dados ? completar({ ...novoConflito(), ...dados }) : false
         original = JSON.stringify(c)
       },
       (e) => (erro = banco.traduzir(e))
@@ -318,7 +318,7 @@
   <a class="ir campanha" href={voltar}><span class="seta" aria-hidden="true">←</span> Conflitos de {campanha.nome}</a>
   {#if c && modo === 'jogo'}
     <span class="acoes-topo">
-      <small>{salvando ? 'Salvando…' : mudou ? 'Salvando em instantes…' : '✓ Salvo'}</small>
+      <small>{salvando ? 'Salvando…' : erro ? 'Não salvo ainda' : mudou ? 'Salvando em instantes…' : tela.esperando ? 'Guardado neste navegador' : '✓ Salvo'}</small>
       <button class="secundario" onclick={editar} disabled={salvando}>Editar conflito</button>
     </span>
   {/if}

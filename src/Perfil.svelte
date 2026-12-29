@@ -45,7 +45,7 @@
     msgExcluir = await tentar('excluir', excluirConta)
     if (msgExcluir.erro) return
     localStorage.removeItem(chave)
-    localStorage.removeItem(chave + ':pendentes')
+    for (const k of Object.keys(localStorage)) if (k.startsWith(chave + ':')) localStorage.removeItem(k) // pendências e recentes
   }
 </script>
 

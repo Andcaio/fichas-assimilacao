@@ -4,6 +4,7 @@
   import Painel from './Painel.svelte'
   import { novaFicha, atualizar, encerrarCriacao } from './regras.js'
   import * as banco from './banco.js'
+  import { tela } from './tela.svelte.js'
 
   // Ficha de um NPC (personagem do Assimilador): a mesma ficha dos Infectados (pág. 222),
   // guardada na campanha e visível só para o Assimilador. id = 'novo' ou o id salvo
@@ -24,10 +25,9 @@
     editando = true
     original = JSON.stringify(f)
   } else {
-    banco.listarMaterial('npcs', campanha.id).then(
-      (lista) => {
-        const achado = lista.find((x) => x.id === id)
-        f = achado ? atualizar(achado.dados) : false
+    banco.abrirMaterial('npcs', cid, id).then(
+      (dados) => {
+        f = dados ? atualizar(dados) : false
         original = JSON.stringify(f)
       },
       (e) => (erro = banco.traduzir(e))
@@ -108,7 +108,7 @@
         {#if id !== 'novo'}<button class="secundario" onclick={cancelar}>Cancelar</button>{/if}
         <button class="principal" onclick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar'}</button>
       {:else}
-        <small>{salvando ? 'Salvando…' : mudou ? 'Salvando em instantes…' : '✓ Salvo · só você vê'}</small>
+        <small>{salvando ? 'Salvando…' : erro ? 'Não salvo ainda' : mudou ? 'Salvando em instantes…' : tela.esperando ? 'Guardado neste navegador' : '✓ Salvo · só você vê'}</small>
         <button class="secundario" onclick={editar} disabled={salvando}>Editar</button>
       {/if}
       <button class="perigo" onclick={apagar}>Apagar</button>
