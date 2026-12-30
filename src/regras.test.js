@@ -550,3 +550,21 @@ test('Instintos: a liberação dura até salvar com algum mais alto', () => {
   gastarLiberacao(antiga)
   assert.equal(antiga.instintoLiberado, false)
 })
+
+test('edição livre do NPC: sem Experiência, requisito nem Assimilação', () => {
+  const f = novaFicha()
+  encerrarCriacao(f)
+  const cara = CARACTERISTICAS.find((k) => k[1] === 5 && k[2])
+  assert.equal(podeMarcar(f, 'instintos', 'Potência', 5), false)
+  assert.notEqual(bloqueio(f, 0, cara, 0), '')
+  f.livre = true
+  assert.equal(podeMarcar(f, 'instintos', 'Potência', 5), true)
+  assert.equal(podeMarcar(f, 'praticas', 'Armas', 5), true)
+  assert.equal(bloqueio(f, 0, cara, 0), '')
+  f.caracteristicas[0].nome = cara[0]
+  assert.equal(bloqueio(f, 1, cara, 0), 'já escolhida')
+  f.instintos.Potência = 5
+  assert.deepEqual(criacao(f).avisos, [])
+  f.livre = false
+  assert.notEqual(criacao(f).avisos.length, 0)
+})

@@ -123,6 +123,15 @@
 {:else if f === false}
   <p class="pagina fraco">Esse NPC não existe mais.</p>
 {:else}
+  {#if editando}
+    <div class="livre">
+      <label><input type="checkbox" bind:checked={f.livre} /> Edição livre</label>
+      <small>Sem limite de Experiência, requisito ou Assimilação. Vale só para este NPC.</small>
+      {#if f.livre && f.assimilar}
+        <button class="secundario" onclick={() => (f.assimilar = false)}>Dispensar o Teste de Assimilação pendente</button>
+      {/if}
+    </div>
+  {/if}
   <Painel bind:ficha={f} mestre {editando} onenviar={enviar ? enviar(f.nome || 'NPC') : null} mesa={campanha.nome} />
 {/if}
 
@@ -145,5 +154,24 @@
   }
   small {
     color: var(--destaque);
+  }
+  .livre {
+    max-width: 1240px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    align-items: center;
+    padding: 0 16px 12px;
+    color: #ece6df;
+    color-scheme: dark;
+  }
+  .livre label {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .livre small {
+    color: var(--apagado);
   }
 </style>

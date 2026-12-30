@@ -6,7 +6,8 @@
   import ConflitoJogo from './ConflitoJogo.svelte'
   import Grupo from './Grupo.svelte'
   import CampoTexto from './CampoTexto.svelte'
-  import { completar, todasAtivacoes, novaEtapa, novoConflito, novoObjetivo, novaAtivacao, novaAmeaca, novaCondicionante, valorDados, valorTotal, balanceamento, avisosLigados, CHAVE_AVISOS, NIVEIS, novoAoConcluir } from './conflito.js'
+  import { perdido } from './regras.js'
+  import { completar, todasAtivacoes, novaEtapa, novoConflito, novoObjetivo, novaAtivacao, novaAmeaca, ameacaDoNpc, novaCondicionante, valorDados, valorTotal, balanceamento, avisosLigados, CHAVE_AVISOS, NIVEIS, novoAoConcluir } from './conflito.js'
 
   // Conflito salvo abre no modo de ativação; Editar conflito abre a partitura para mudar.
   // Só o Assimilador chega aqui (o banco também só entrega a ele). id = 'novo' ou o id salvo
@@ -51,6 +52,15 @@
     localStorage.setItem(CHAVE_AVISOS, v ? 'ligados' : 'desligados')
   }
   let campoNome = $state()
+  // NPCs que podem entrar como Ameaça; os Infectados perdidos vêm primeiro
+  let npcs = $state.raw([])
+  $effect(() => {
+    if (aba !== 'ameacas') return
+    banco.listarMaterial('npcs', cid).then(
+      (l) => (npcs = l.map(({ id, dados }) => ({ id, nome: dados.nome || 'Sem nome', perdido: perdido(dados) })).sort((a, b) => b.perdido - a.perdido)),
+      () => {} // sem a lista, só não dá para trazer um NPC agora
+    )
+  })
   const abaDo = (alvo) => (alvo === 'dados' ? 'cena' : alvo.startsWith('princip') ? 'objetivos' : alvo === 'ativacoes' ? 'ativacoes' : 'ameacas')
   const contagem = $derived(
     c ? { objetivos: c.principais.length + c.secundarios.length, ativacoes: c.ativacoes.length, ameacas: c.ameacas.length, condicionantes: c.condicionantes.length } : {}
@@ -447,18 +457,40 @@
           <div class="ameaca" class:atencao={ajuda && em(`ameaca-${i}`)}>
             <div class="topo-item">
               <input class="campo nome" placeholder="Nome da Ameaça" bind:value={am.nome} aria-label="Nome da Ameaça" />
+              {#if !am.npc}
               <label class="num" title="Sucessos para Neutralizar"><small>Neutralizar</small><img src="./simbolos/sucesso.svg" alt="Sucessos" /><input class="campo" type="number" min="0" max="99" bind:value={am.neutralizacao} aria-label="Sucessos para Neutralizar" /></label>
+              {/if}
               <button type="button" class="x" aria-label="Remover Ameaça" onclick={() => tirar(c.ameacas, i)}>×</button>
             </div>
+            {#if am.npc}
+              <p class="fraco">Age pela própria ficha, então não tem dados nem ativações aqui, e fica fora da conta de balanceamento (pág. 223).</p>
+            {:else}
             <CampoTexto rows={2} placeholder="Quem ou o que é, e o que quer" bind:value={am.descricao} />
             {@render dados(am)}
             {@render marca(`ameaca-${i}`)}
             {@render ativacoes(am.ativacoes, 'Ativações da Ameaça')}
+            {/if}
           </div>
         {:else}
           <p class="fraco">Nenhuma Ameaça ainda.</p>
         {/each}
         <button type="button" class="mais" onclick={() => c.ameacas.push(novaAmeaca())}>+ Ameaça</button>
+        {#if npcs.length}
+          <select
+            class="campo"
+            aria-label="Trazer um NPC como Ameaça"
+            onchange={(e) => {
+              const npc = npcs.find((x) => x.id === e.currentTarget.value)
+              if (npc) c.ameacas.push(ameacaDoNpc(npc.id, npc.nome))
+              e.currentTarget.value = ''
+            }}
+          >
+            <option value="">+ Trazer um NPC como Ameaça…</option>
+            {#each npcs as x (x.id)}
+              <option value={x.id} disabled={c.ameacas.some((am) => am.npc === x.id)}>{x.nome}{x.perdido ? ' · Infectado perdido' : ''}</option>
+            {/each}
+          </select>
+        {/if}
       </section>
     {:else if aba === 'condicionantes'}
       <section class="cartao">

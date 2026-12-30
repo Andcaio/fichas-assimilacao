@@ -1,5 +1,6 @@
 <script>
   import * as banco from './banco.js'
+  import { perdido } from './regras.js'
   import { valorTotal, balanceamento, avisosLigados, novoConflito } from './conflito.js'
 
   // Lista do material do Assimilador: tabela = 'conflitos' | 'npcs' | 'refugios'
@@ -34,7 +35,7 @@
       <a class="cartao item" href="#/campanhas/{campanha.id}/{tabela}/{id}">
         {#if tabela === 'npcs'}
           <span class="retrato">{#if d.foto}<img src={d.foto} alt="" />{:else}{(d.nome || '?').trim()[0]}{/if}</span>
-          <span class="texto"><strong>{d.nome || 'Sem nome'}</strong>{#if d.ocupacao}<small>{d.ocupacao}</small>{/if}</span>
+          <span class="texto"><strong>{d.nome || 'Sem nome'}</strong>{#if d.ocupacao}<small>{d.ocupacao}</small>{/if}{#if perdido(d)}<small class="fora">Infectado perdido</small>{/if}</span>
         {:else if tabela === 'refugios'}
           <span class="texto">
             <strong>{d.nome || 'Sem nome'}</strong>

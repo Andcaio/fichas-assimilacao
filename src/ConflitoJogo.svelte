@@ -3,6 +3,7 @@
   import { rolarConflito } from './regras.js'
   import { mostrar } from './tela.svelte.js'
   import Texto from './Texto.svelte'
+  import AmeacaNpc from './AmeacaNpc.svelte'
   import * as banco from './banco.js'
   import { rolarElemento, somarPonto, investir, devolver, completa, falta, zerar, marcar, disparar as dispararAt, acionar, liberada, vale, acharAtivacao, acharObjetivo, custoObjetivo, etapasDaVez, quandoTexto, trocado, pressoesDaRolagem, usarPressoes, porObjetivo, concluido } from './conflito.js'
 
@@ -315,7 +316,8 @@
     {#if c.conceito}<Texto texto={c.conceito} classe="conceito" />{/if}
     {@render elemento(c, 'Conflito', c.nome || 'Conflito sem nome')}
     {#each c.ameacas as am}
-      {@render elemento(am, 'Ameaça', am.nome || 'Ameaça sem nome')}
+      {#if am.npc}<AmeacaNpc {campanha} npc={am.npc} nome={am.nome} />
+      {:else}{@render elemento(am, 'Ameaça', am.nome || 'Ameaça sem nome')}{/if}
     {/each}
   </div>
 
@@ -323,11 +325,11 @@
     <section class="cartao pressoes">
       <h2>Pressões dos Infectados</h2>
       <p class="fraco dica">Use as Pressões que os Infectados tiraram para pagar ativações: elas entram nos pontos para investir. Role o Conflito antes, porque uma rolagem nova troca os pontos soltos.</p>
-      {#if c.ameacas.length}
+      {#if c.ameacas.some((am) => !am.npc)}
         <label class="n">Colocar em
           <select class="campo" bind:value={destino}>
             <option value={0}>{c.nome || 'Conflito'} (Conflito)</option>
-            {#each c.ameacas as am, i}<option value={i + 1} disabled={neutralizada(am)}>{am.nome || 'Ameaça sem nome'}</option>{/each}
+            {#each c.ameacas as am, i}{#if !am.npc}<option value={i + 1} disabled={neutralizada(am)}>{am.nome || 'Ameaça sem nome'}</option>{/if}{/each}
           </select>
         </label>
       {/if}

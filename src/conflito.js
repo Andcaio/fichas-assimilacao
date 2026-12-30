@@ -30,6 +30,8 @@ export const novaAtivacao = () => ({
   objetivo: semObjetivo(),
   etapas: []
 })
+// npc = id de um NPC: age pela própria ficha (pág. 223), então não tem dados nem ativações aqui
+export const ameacaDoNpc = (id, nome) => ({ ...novaAmeaca(), npc: id, nome, ativacoes: [] })
 export const novaAmeaca = () => ({ nome: '', descricao: '', d6: 0, d10: 0, d12: 0, neutralizacao: 0, ativacoes: [novaAtivacao()] })
 // ligada = id de uma ativação; modo 'ate' = vale até ela disparar, 'desde' = só vale depois que ela disparar;
 // gatilho = botão no jogo para quando a condição acontece (ex.: ação brusca dos Infectados): dá n pontos do
@@ -323,6 +325,7 @@ export function balanceamento(c, n) {
 
   const [ba, pa] = nv.ameaca
   c.ameacas.forEach((am, i) => {
+    if (am.npc) return // o livro não dá valor para quem age pela ficha
     const quem = `A Ameaça "${am.nome || 'sem nome'}"`
     if (valorDados(am) !== ba + pa * qtd)
       add('aviso', `ameaca-${i}`, `${quem} tem dados de valor ${valorDados(am)}; para ${nv.nome} com ${qtd} Infectado(s) o indicado é ${ba} + ${pa}×${qtd} = ${ba + pa * qtd}.`, 209)

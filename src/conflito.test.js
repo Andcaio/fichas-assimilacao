@@ -361,3 +361,13 @@ test('dados físicos: soma e tira pontos soltos à mão, sem passar de zero', ()
   somarPonto(el, 'A', -1)
   assert.deepEqual(el.pontos, { A: 0, B: 1, C: 0 })
 })
+
+import { ameacaDoNpc } from './conflito.js'
+test('Ameaça que é NPC com ficha: fora do balanceamento e não quebra zerar nem completar', () => {
+  const c = partitura()
+  c.ameacas.push(ameacaDoNpc('n1', 'Rui'))
+  assert.deepEqual(balanceamento(c, 3), [])
+  assert.equal(valorTotal(c), valorTotal(partitura()))
+  zerar(completar(c))
+  assert.equal(c.ameacas.at(-1).npc, 'n1')
+})

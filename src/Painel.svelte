@@ -8,6 +8,7 @@
     assimilando, nivelSaude, penalidadeSaude, contarMantidos
   } from './regras.js'
   import Saude from './Saude.svelte'
+  import ComoAmeaca from './ComoAmeaca.svelte'
   import Inventario from './Inventario.svelte'
   import Tempo from './Tempo.svelte'
   import CaboDeGuerra from './CaboDeGuerra.svelte'
@@ -343,7 +344,7 @@
   </ul>
 {/snippet}
 
-{#if editando}
+{#if editando && !ficha.livre}
   <Criacao {ficha} {regras} />
 {/if}
 
@@ -355,13 +356,24 @@
 {/snippet}
 
 <div class="painel" class:perdeu>
-  {#if perdeu}
+  {#if perdeu && mestre}
+    <!-- na mão do Assimilador, só uma linha: o resto abre se ele quiser -->
+    <details class="perda-mestre">
+      <summary>Infectado perdido · age como Ameaça{ficha.perdeu ? '' : ' · perda ainda não confirmada'}</summary>
+      <p>
+        As Pressões chegaram a {totalPressoes(ficha)}: este personagem é seu e segue só os instintos (pág. 124).
+        {#if !ficha.perdeu && pressoes < 10 && ficha.mutacao && !ficha.mutacao.cartas}Só uma Clareza de Propósito antes do fim da cena evita a perda.{/if}
+        Para pôr num Conflito: Editar conflito, aba Ameaças, Trazer um NPC.
+      </p>
+      <ComoAmeaca />
+      {#if editando && ficha.perdeu}<button class="assimilada" onclick={() => (ficha.perdeu = 0)}>Confirmou por engano? Desfazer a perda</button>{/if}
+    </details>
+  {:else if perdeu}
     <section class="aviso-perda" role="status">
       <h2>Perdido para a Assimilação</h2>
       <p>
         As Pressões chegaram a {totalPressoes(ficha)}.
-        {#if mestre}O jogador perdeu o controle: este personagem agora é seu, e você decide o destino dele (pág. 124).
-        {:else}Você não controla mais este personagem: ele agora é do Assimilador, que decide o destino dele (pág. 124).{/if}
+        Você não controla mais este personagem: ele agora é do Assimilador, que decide o destino dele (pág. 124).
         {#if !ficha.perdeu && pressoes < 10 && ficha.mutacao && !ficha.mutacao.cartas}Só uma Clareza de Propósito antes do fim da cena evita a perda.{/if}
         {#if travado}{ficha.mutacao && !ficha.perdeu ? 'Resolva na aba Assimilações.' : trocar ? 'Para continuar jogando, ponha outro personagem no lugar dele.' : ''}{/if}
       </p>
@@ -404,6 +416,7 @@
           <dt>Ocupação</dt><dd>{ficha.ocupacao || '—'}</dd>
           <dt>Evento Marcante</dt><dd>{ficha.evento || '—'}</dd>
           <dt>Geração</dt><dd>{ficha.geracao || '—'}</dd>
+          {#if !ficha.livre}
           <dt>Experiência</dt>
           <dd class="xp-linha">
             <span>Sobra <b>{xpTotal(ficha) - regras.xp}</b> · Total {xpTotal(ficha)}</span>
@@ -414,12 +427,15 @@
             <button aria-label="Ganhar 1 de Experiência" onclick={() => (ficha.xpJogo = (ficha.xpJogo || 0) + 1)}>+</button>
           </dd>
           {#if ficha.instintoLiberado}<dd class="liberado">✦ Instintos podem subir (Editar)</dd>{/if}
+          {/if}
         </dl>
       {/if}
     </header>
 
     {@render aptidoes('Instintos', INSTINTOS, 'instintos', true)}
-    {#if editando && ficha.criacao}
+    {#if ficha.livre}
+      <!-- sem contas: nada limita -->
+    {:else if editando && ficha.criacao}
       <p class="conta">Pontos livres: <b>{regras.instintosLivres}/3</b> · máx. 3 em cada</p>
     {:else if editando}
       <p class="conta">
@@ -476,7 +492,7 @@
   <!-- coluna 2: Aptidões aprendidas -->
   <section class="apt">
     <h2>Aptidões</h2>
-    {#if editando}
+    {#if editando && !ficha.livre}
       <p class="conta">
         {#if ficha.criacao}Pontos: <b>{regras.aptidoes}/7</b> (máx. 2 cada na criação) ·{/if}
         Experiência: <b>{regras.xp}/{xpTotal(ficha)}</b>
@@ -509,10 +525,12 @@
       <div class="papel"><Saude bind:ficha /></div>
       {#if !editando && !travado}<Tempo bind:ficha />{/if}
     {:else if aba === 'Características' && editando}
-      <p class="conta">
-        Experiência: <b>{regras.xp}/{xpTotal(ficha)}</b>
-        (Características {regras.xpCaracteristicas} + Conhecimentos e Práticas {regras.xpAptidoes})
-      </p>
+      {#if !ficha.livre}
+        <p class="conta">
+          Experiência: <b>{regras.xp}/{xpTotal(ficha)}</b>
+          (Características {regras.xpCaracteristicas} + Conhecimentos e Práticas {regras.xpAptidoes})
+        </p>
+      {/if}
       {#each ficha.caracteristicas as c, n}
         {@const k = buscarCaracteristica(c.nome)}
         <article class="cartao">
@@ -530,7 +548,7 @@
             {/each}
           </select>
           {#if c.nome?.trim()}
-            <small class="info" class:erro={k && !atende(ficha, k[2])}>
+            <small class="info" class:erro={k && !ficha.livre && !atende(ficha, k[2])}>
               {[`${custo(c.nome) ?? '?'} XP`, k && (k[2] ? `exige ${k[2]}` : 'sem requisito'), k && `pág. ${k[3]}`]
                 .filter(Boolean)
                 .join(' · ')}
@@ -575,7 +593,7 @@
                 <optgroup label="{aspecto} ({carta}{naipe}, pág. {pag})">
                   {#each mutacoes as [custo, nome, req]}
                     {@const linha = linhaMutacao(aspecto, nome, custo)}
-                    {@const falta = req > (ficha.ass ?? 0)}
+                    {@const falta = !ficha.livre && req > (ficha.ass ?? 0)}
                     <option value={linha} disabled={falta || temMutacao(n, linha)}>
                       {nome} — {descreverCusto(custo)}{req ? ` · Assimilação ${req}+` : ''}{temMutacao(n, linha) ? ' (já tem)' : ''}
                     </option>
@@ -673,7 +691,8 @@
         {/each}
       </dl>
       <!-- alcançar um Propósito, fechar um arco ou algo maravilhoso acontecer dá uma Clareza (pág. 62) -->
-      {#if !travado}
+      <!-- a perda confirmada é para sempre: não há mais Clareza -->
+      {#if !travado && !ficha.perdeu}
       <section class="clareza">
         {#if clareza === 'pressao'}
           <h4>Anular 1 Pressão de qual Inoportuna?</h4>
@@ -861,6 +880,18 @@
   }
   .perdeu .retrato img {
     filter: grayscale(1) contrast(1.2);
+  }
+  .perda-mestre {
+    grid-area: perda;
+    margin-bottom: 12px;
+    font-size: 0.88rem;
+  }
+  .perda-mestre summary {
+    cursor: pointer;
+    color: var(--perigo);
+  }
+  .perda-mestre p {
+    margin: 6px 0 0;
   }
   .aviso-perda {
     grid-area: perda;

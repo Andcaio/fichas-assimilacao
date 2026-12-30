@@ -1060,8 +1060,9 @@ export const xpTotal = (f) => CRIACAO.xp + (f.xpJogo || 0)
 
 // O clique que passaria dos limites do livro não acontece: Instintos com 3 pontos livres (máx. 3)
 // e Experiência até o total. Descer sempre é permitido.
+// f.livre = NPC em edição livre: o Assimilador monta como quiser, sem os limites de Experiência, requisito e Assimilação
 export function podeMarcar(f, chave, nome, nivel) {
-  if (nivel <= f[chave][nome]) return true
+  if (f.livre || nivel <= f[chave][nome]) return true
   // Conhecimentos e Práticas param em 2 na criação; mais que isso só depois, com Experiência (pág. 80)
   if (chave !== 'instintos' && f.criacao && nivel > CRIACAO.maxAptidao) return false
   // Instintos depois da criação: só após passar pela mutação (Teste de Assimilação), pág. 248
@@ -1108,6 +1109,7 @@ export function bloqueio(f, n, k, xp) {
   const atual = f.caracteristicas[n].nome
   if (buscarCaracteristica(atual)?.[0] === k[0]) return ''
   if (f.caracteristicas.some((c, i) => i !== n && buscarCaracteristica(c.nome)?.[0] === k[0])) return 'já escolhida'
+  if (f.livre) return ''
   if (!atende(f, k[2])) return `exige ${k[2]}`
   if (xp - (custo(atual) ?? 0) + k[1] > xpTotal(f)) return 'XP insuficiente'
   return ''
@@ -1159,5 +1161,5 @@ export function criacao(f) {
   }
 
   const estagio = escolhidas.some((n) => buscarCaracteristica(n)?.[0] === 'Estágio Avançado')
-  return { instintosLivres, aptidoes: pagos.length, xpAptidoes, xpCaracteristicas, xpInstintos, xp, assInicial: estagio ? 2 : 1, avisos }
+  return { instintosLivres, aptidoes: pagos.length, xpAptidoes, xpCaracteristicas, xpInstintos, xp, assInicial: estagio ? 2 : 1, avisos: f.livre ? [] : avisos }
 }
