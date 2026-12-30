@@ -3,7 +3,7 @@
 Site para criar e editar fichas de personagem de **Assimilação RPG**, com as contas feitas automaticamente
 (Experiência, Aptidões, Instintos, Cabo de Guerra, Saúde, rolagem de dados).
 
-No ar: https://ficha-assimilacao.netlify.app
+No ar: https://fichas-assimilacao.pages.dev
 
 Feito com Svelte 5 + Vite. As fichas ficam no Supabase, e cada conta vê só as próprias.
 
@@ -36,5 +36,20 @@ Sem o `.env.local`, o site funciona do mesmo jeito, mas guarda as fichas só no 
 
 ## Publicar
 
-O deploy é automático: cada push na branch `main` faz o Netlify rodar os testes, gerar o site e publicar
-(configuração em `netlify.toml`). Se algum teste falhar, o site no ar não muda.
+O deploy é automático pelo Cloudflare Pages: cada push na branch `main` roda os testes, gera o site e publica.
+Se algum teste falhar, o site no ar não muda. As outras branches, como a `desenvolvimento`, ganham um endereço de teste próprio.
+
+Configuração do projeto no painel do Cloudflare:
+
+| Campo | Valor |
+| --- | --- |
+| Production branch | `main` |
+| Framework preset | None |
+| Build command | `npm test && npm run build` |
+| Build output directory | `dist` |
+| Variáveis (Production e Preview) | `NODE_VERSION`, `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`, com os valores do `netlify.toml` |
+
+No Supabase, em Authentication > URL Configuration, o endereço do site precisa estar na Site URL e nas Redirect URLs,
+senão o e-mail de confirmação de conta leva ao lugar errado.
+
+O `netlify.toml` mantém o endereço antigo funcionando até todos mudarem.
