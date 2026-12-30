@@ -1,9 +1,11 @@
 <script>
   import * as banco from './banco.js'
+  import { tela } from './tela.svelte.js'
 
   // Bloco de notas da campanha: cada pessoa da mesa tem o seu, e só ela vê (o banco garante).
   let { campanha, usuario } = $props()
 
+  const cid = campanha.id // ao sair da aba, a campanha pode já ter mudado
   let texto = $state(null)
   let original = $state('') // o que o banco tem
   let estado = $state('') // '' | 'salvando' | erro
@@ -34,7 +36,7 @@
   })
   $effect(() => () => {
     clearTimeout(espera)
-    if (texto !== null && texto !== original) banco.salvarAnotacao(campanha.id, usuario.id, texto)
+    if (texto !== null && texto !== original) banco.salvarAnotacao(cid, usuario.id, texto).catch(console.error)
   })
 </script>
 
@@ -48,7 +50,7 @@
       {:else if estado === 'salvando'}Salvando…
       {:else if estado}{estado}
       {:else if mudou}Salvando em instantes…
-      {:else}✓ Salvo{/if}
+      {:else}{tela.esperando ? 'Guardado neste navegador' : '✓ Salvo'}{/if}
     </small>
   </div>
   <p class="fraco">Só você vê o que escrever aqui. Cada pessoa da mesa tem as próprias anotações desta campanha.</p>

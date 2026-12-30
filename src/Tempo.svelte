@@ -1,5 +1,5 @@
 <script>
-  import { sofrerDano, descansar, fimDeCena, nivelSaude, tempoRecuperacao } from './regras.js'
+  import { sofrerDano, descansar, fimDeCena, novaSessao, nivelSaude, tempoRecuperacao } from './regras.js'
 
   // Dano, descanso, fim de cena e de sessão: o que muda várias marcas da ficha de uma vez
   let { ficha = $bindable() } = $props()
@@ -18,7 +18,8 @@
     assPontos: ficha.assPontos,
     tratamento,
     origensUsadas: [...(ficha.origensUsadas ?? [])],
-    reparou: !!ficha.reparou
+    reparou: !!ficha.reparou,
+    gastos: ficha.itens.filter((x) => Object.keys(x.gastos ?? {}).length).map((x) => [x.id, { ...x.gastos }])
   })
   let ultima = $state.raw(null) // { texto, antes, depois }
   const podeDesfazer = $derived(!!ultima && JSON.stringify(marcas()) === ultima.depois)
@@ -37,10 +38,16 @@
       .map(([n, o]) => `${n > 0 ? '+' : '−'}${Math.abs(n)} ${o}`)
     if (depois.origensUsadas.length < antes.origensUsadas.length) mudou.push('Origens liberadas')
     if (antes.reparou && !depois.reparou) mudou.push('reparo de item liberado')
+    if (JSON.stringify(antes.gastos) !== JSON.stringify(depois.gastos)) mudou.push('usos de itens liberados')
     ultima = { texto: `${nome}: ${mudou.join(', ') || 'nada mudou'}.`, antes, depois: JSON.stringify(depois) }
   }
   function desfazer() {
-    Object.assign(ficha, ultima.antes)
+    const { gastos, ...resto } = ultima.antes
+    Object.assign(ficha, resto)
+    for (const [id, g] of gastos) {
+      const item = ficha.itens.find((x) => x.id === id)
+      if (item) item.gastos = { ...g }
+    }
     ultima = null
   }
 </script>
@@ -66,7 +73,7 @@
     <button class="secundario" onclick={() => fazer('Repouso completo', () => descansar(ficha))}>Repouso completo</button>
     <button class="secundario" onclick={() => fazer('Uma semana', () => descansar(ficha, true))}>Uma semana</button>
     <button class="secundario" onclick={() => fazer('Fim da cena', () => fimDeCena(ficha))}>Fim da cena</button>
-    <button class="secundario" onclick={() => fazer('Nova sessão', () => ((ficha.origensUsadas = []), (ficha.reparou = false)))}>Nova sessão</button>
+    <button class="secundario" onclick={() => fazer('Nova sessão', () => novaSessao(ficha))}>Nova sessão</button>
   </div>
   <p role="status">
     {#if podeDesfazer}<b>{ultima.texto}</b> <button class="desfazer" onclick={desfazer}>Desfazer</button>{/if}
@@ -77,7 +84,7 @@
     {:else if tempo === 'semana'}A Saúde recupera {cura} só depois de uma semana.
     {:else}A Saúde não se recupera sem tratamento médico (pág. 66).{/if}
     O repouso devolve {1 + ficha.instintos['Resolução']} de Determinação e os Pontos de Assimilação. O fim da cena devolve só os de Assimilação.
-    Nova sessão libera as Origens e o reparo de itens.
+    Nova sessão libera as Origens e o reparo de itens. Os usos dos itens voltam conforme o prazo: por cena, por dia (no repouso) ou por sessão.
   </small>
 </section>
 

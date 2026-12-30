@@ -2,6 +2,7 @@
 // quem garante isso são as regras do banco (supabase.sql), não esta tela.
 // Sem VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY no .env.local, o site salva só no navegador, sem login.
 import { createClient } from '@supabase/supabase-js'
+import { criarPendencias } from './pendencias.js'
 
 const env = import.meta.env ?? {} // no node --test não existe import.meta.env
 export const temBanco = !!(env.VITE_SUPABASE_URL && env.VITE_SUPABASE_ANON_KEY)
@@ -55,17 +56,41 @@ export const tirarDaMesa = async (campanha, jogador) =>
 export const apagarCampanha = async (id) => ok(await supabase.from('campanhas').delete().eq('id', id))
 // mestre: nome, descricao e capa
 export const editarCampanha = async (id, campos) => ok(await supabase.from('campanhas').update(campos).eq('id', id))
-// material do Assimilador ('conflitos' ou 'npcs'): o banco só entrega ao mestre da campanha
+// o que se salva por aqui não se perde sem internet (pendencias.js). salvar devolve true = o banco tem; false = guardado
+// neste navegador, vai sozinho depois
+export const pendencias = criarPendencias(async (tabela, linha) => {
+  // saiu da conta: iria como visitante, o banco recusaria e a mudança se perderia. Fica guardada até entrar de novo
+  if (!(await supabase.auth.getSession()).data.session) throw new Error('sem login')
+  return ok(await supabase.from(tabela).upsert(linha))
+})
+// material do Assimilador ('conflitos', 'npcs' ou 'refugios'): o banco só entrega ao mestre da campanha
 export const listarMaterial = async (tabela, campanha) =>
-  ok(await supabase.from(tabela).select('id, dados, atualizado').eq('campanha', campanha).order('atualizado', { ascending: false }))
-export const salvarMaterial = async (tabela, campanha, id, dados) =>
-  ok(await supabase.from(tabela).upsert({ id, campanha, dados, atualizado: new Date().toISOString() }))
-export const apagarMaterial = async (tabela, id) => ok(await supabase.from(tabela).delete().eq('id', id))
+  pendencias.porCima(
+    await pendencias.ler(async () => ok(await supabase.from(tabela).select('id, dados, atualizado').eq('campanha', campanha).order('atualizado', { ascending: false }))),
+    tabela,
+    campanha
+  )
+// os dados de um só, ou null se não existe mais. O que espera envio abre daqui, até sem internet
+export const abrirMaterial = async (tabela, campanha, id) =>
+  (pendencias.pendente(id) ?? (await listarMaterial(tabela, campanha)).find((x) => x.id === id))?.dados ?? null
+export const salvarMaterial = (tabela, campanha, id, dados) => pendencias.salvar(id, tabela, { id, campanha, dados, atualizado: new Date().toISOString() })
+export const apagarMaterial = (tabela, id) => pendencias.apagar(id, async () => ok(await supabase.from(tabela).delete().eq('id', id)))
+// o que os jogadores leem dos Refúgios que o Assimilador mostra
+export const refugiosDaMesa = async (campanha) => ok(await supabase.rpc('refugios_da_mesa', { c: campanha }))
+// entregas de itens do Assimilador: ficam aqui até o jogador pegar. jogador vazio = todas as da campanha (só o Assimilador recebe)
+export const entregar = async (campanha, jogador, item) => ok(await supabase.from('entregas').insert({ campanha, jogador, item }))
+export async function entregas(campanhas, jogador = '') {
+  const busca = supabase.from('entregas').select('id, campanha, jogador, item').in('campanha', campanhas).order('criada')
+  return ok(await (jogador ? busca.eq('jogador', jogador) : busca))
+}
+// true = saiu agora; false = já não estava lá (pega em outro aparelho, ou cancelada). Assim ninguém pega duas vezes
+export const tirarEntrega = async (id) => ok(await supabase.from('entregas').delete().eq('id', id).select('id')).length > 0
 // anotações: uma por pessoa e campanha; o banco só entrega a de quem escreveu
 export const minhaAnotacao = async (campanha) =>
-  ok(await supabase.from('anotacoes').select('texto').eq('campanha', campanha).maybeSingle())?.texto ?? ''
-export const salvarAnotacao = async (campanha, autor, texto) =>
-  ok(await supabase.from('anotacoes').upsert({ campanha, autor, texto, atualizado: new Date().toISOString() }))
+  (pendencias.pendente('notas-' + campanha) ??
+    (await pendencias.ler(async () => ok(await supabase.from('anotacoes').select('texto').eq('campanha', campanha).maybeSingle()))))?.texto ?? ''
+export const salvarAnotacao = (campanha, autor, texto) =>
+  pendencias.salvar('notas-' + campanha, 'anotacoes', { campanha, autor, texto, atualizado: new Date().toISOString() })
 
 // chat de rolagens da campanha: as últimas, da mais antiga para a mais nova
 export const rolagens = async (campanha) =>
@@ -118,6 +143,8 @@ const ERROS = [
   [/should be different/i, 'A senha nova precisa ser diferente da atual.'],
   [/rate limit/i, 'Muitas tentativas seguidas. Espere um pouco e tente de novo.'],
   [/invalid.*email|email.*invalid/i, 'Esse e-mail não parece válido.'],
+  [/public\.(entregas|refugios)/i, 'Esta parte ainda não existe no banco: o dono do site precisa rodar o supabase.sql no SQL Editor do Supabase.'],
+  [/entregas.*foreign key/i, 'Esse jogador não está mais na campanha.'],
   [/fetch|network/i, 'Sem conexão com o servidor. Confira a internet.']
 ]
 export const traduzir = (e) => ERROS.find(([re]) => re.test(e?.message ?? ''))?.[1] ?? e?.message ?? 'Algo deu errado.'

@@ -223,6 +223,57 @@ create policy "so quem escreveu" on public.anotacoes for all to authenticated
   using (autor = auth.uid())
   with check (autor = auth.uid() and (public.eh_mestre(campanha) or public.eh_jogador(campanha)));
 
+-- ===== Entregas de itens =====
+-- O Assimilador manda um item para um jogador da mesa; só os dois veem. O jogador pega (apaga a linha e põe o item
+-- na própria ficha): o Assimilador continua sem escrever nas fichas dos outros.
+create table if not exists public.entregas (
+  id uuid primary key default gen_random_uuid(),
+  campanha uuid not null,
+  jogador uuid not null,
+  item jsonb not null check (jsonb_typeof(item) = 'object' and pg_column_size(item) <= 8000),
+  criada timestamptz not null default now(),
+  foreign key (campanha, jogador) references public.campanha_jogadores (campanha, jogador) on delete cascade
+);
+create index if not exists entregas_vaga on public.entregas (campanha, jogador);
+revoke all on public.entregas from anon, authenticated;
+grant select, insert, delete on public.entregas to authenticated;
+alter table public.entregas enable row level security;
+drop policy if exists "mestre ou destinatario le" on public.entregas;
+drop policy if exists "mestre entrega" on public.entregas;
+drop policy if exists "jogador pega ou mestre cancela" on public.entregas;
+create policy "mestre ou destinatario le" on public.entregas for select to authenticated
+  using (jogador = auth.uid() or public.eh_mestre(campanha));
+create policy "mestre entrega" on public.entregas for insert to authenticated
+  with check (public.eh_mestre(campanha));
+create policy "jogador pega ou mestre cancela" on public.entregas for delete to authenticated
+  using (jogador = auth.uid() or public.eh_mestre(campanha));
+
+-- ===== Refúgios =====
+-- O Assimilador cria e edita. Os jogadores leem só os que ele mostra, pela função abaixo, que tira o Perigo e as notas dele.
+create table if not exists public.refugios (
+  id uuid primary key default gen_random_uuid(),
+  campanha uuid not null references public.campanhas (id) on delete cascade,
+  dados jsonb not null default '{}' check (jsonb_typeof(dados) = 'object' and pg_column_size(dados) <= 200000),
+  atualizado timestamptz not null default now()
+);
+create index if not exists refugios_campanha on public.refugios (campanha);
+revoke all on public.refugios from anon, authenticated;
+grant select, insert, update, delete on public.refugios to authenticated;
+alter table public.refugios enable row level security;
+drop policy if exists "so o assimilador" on public.refugios;
+create policy "so o assimilador" on public.refugios for all to authenticated
+  using (public.eh_mestre(campanha)) with check (public.eh_mestre(campanha));
+create or replace function public.refugios_da_mesa(c uuid) returns setof jsonb
+language sql stable security definer set search_path = '' as $$
+  select (dados - 'perigo' - 'notas') || jsonb_build_object('id', id,
+    'protegido', coalesce((dados ->> 'defesa')::numeric, 0) >= coalesce((dados ->> 'perigo')::numeric, 0))
+  from public.refugios
+  where campanha = c and dados ->> 'visivel' = 'true' and (public.eh_mestre(c) or public.eh_jogador(c))
+  order by dados ->> 'nome'
+$$;
+revoke all on function public.refugios_da_mesa(uuid) from public, anon;
+grant execute on function public.refugios_da_mesa(uuid) to authenticated;
+
 -- ===== Dados 3D ao vivo =====
 -- O site manda cada rolagem num canal privado do Realtime chamado "dados:<id da campanha>".
 -- Só o Assimilador e os jogadores daquela campanha ouvem e enviam nesse canal.

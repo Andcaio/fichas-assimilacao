@@ -117,6 +117,7 @@
             {#if d.tipo === 'assimilada'}<span class="tag">Assimilada</span>{:else if d.tipo === 'teste'}<span class="tag">Teste de Assimilação</span>{/if}
             {d.uso}
           </p>
+          {#if d.dados.length}<!-- sem dados = só um aviso (item entregue) -->
           <p class="qtd">{quantos(d.dados)} · {d.tipo === 'teste' || d.tipo === 'mestre' ? 'todos contam' : `manteve ${d.mantidos.length}`}</p>
           <div class="dados">
             {#each d.dados as dado, i}
@@ -128,6 +129,7 @@
             {/each}
           </div>
           <p class="total">Resultado: <b>{resumo(d)}</b>{#if d.penalidade}<small>{' '}· com a penalidade da Saúde</small>{:else if d.adaptou}<small>{' '}· gastou {d.adaptou} Adaptaç{d.adaptou > 1 ? 'ões' : 'ão'} contra a penalidade</small>{/if}</p>
+          {/if}
         </article>
       {:else}
         <p class="vazio">Nenhuma rolagem ainda. Os jogadores mandam as rolagens pela própria ficha, no botão "Enviar ao chat".</p>

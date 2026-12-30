@@ -1,7 +1,8 @@
 <script>
   import { confirmar } from './aviso.svelte.js'
-  import { tick } from 'svelte'
+  import { onDestroy, tick } from 'svelte'
   import * as banco from './banco.js'
+  import { tela } from './tela.svelte.js'
   import ConflitoJogo from './ConflitoJogo.svelte'
   import Grupo from './Grupo.svelte'
   import CampoTexto from './CampoTexto.svelte'
@@ -9,7 +10,9 @@
 
   // Conflito salvo abre no modo de ativação; Editar conflito abre a partitura para mudar.
   // Só o Assimilador chega aqui (o banco também só entrega a ele). id = 'novo' ou o id salvo
-  let { campanha, id, enviar = null } = $props()
+  const { campanha, id: rota, enviar = null } = $props()
+  const id = rota // ao sair, a rota já mudou, e o último salvamento ainda precisa dele
+  const cid = campanha.id
   const voltar = `#/campanhas/${campanha.id}/conflitos`
 
   let c = $state(null)
@@ -22,10 +25,9 @@
     c = novoConflito()
     original = JSON.stringify(c)
   } else {
-    banco.listarMaterial('conflitos', campanha.id).then(
-      (lista) => {
-        const achado = lista.find((x) => x.id === id)
-        c = achado ? completar({ ...novoConflito(), ...achado.dados }) : false
+    banco.abrirMaterial('conflitos', cid, id).then(
+      (dados) => {
+        c = dados ? completar({ ...novoConflito(), ...dados }) : false
         original = JSON.stringify(c)
       },
       (e) => (erro = banco.traduzir(e))
@@ -69,7 +71,7 @@
     try {
       const novoId = id === 'novo' ? crypto.randomUUID() : id
       const dados = $state.snapshot(c)
-      await banco.salvarMaterial('conflitos', campanha.id, novoId, dados)
+      await banco.salvarMaterial('conflitos', cid, novoId, dados)
       original = JSON.stringify(dados) // cliques durante o envio continuam como mudança e salvam em seguida
       if (editava) modo = 'jogo'
       if (id === 'novo') location.hash = `/campanhas/${campanha.id}/conflitos/${novoId}`
@@ -81,8 +83,10 @@
   }
   async function apagar() {
     if (!(await confirmar('Apagar o Conflito?', `"${c.nome || 'Sem nome'}" será apagado. Não dá para desfazer.`, { sim: 'Apagar', perigo: true }))) return
+    clearTimeout(espera)
     try {
       if (id !== 'novo') await banco.apagarMaterial('conflitos', id)
+      original = JSON.stringify(c) // nada mais a salvar
       location.hash = voltar.slice(1)
     } catch (falha) {
       erro = banco.traduzir(falha)
@@ -96,6 +100,11 @@
     clearTimeout(espera)
     espera = setTimeout(() => (salvando ? guardar() : salvar()), 600)
   }
+  // saiu da tela com um clique por salvar: salva já. Edição aberta sem Salvar continua descartada
+  onDestroy(() => {
+    clearTimeout(espera)
+    if (mudou && modo === 'jogo' && id !== 'novo') salvar()
+  })
   function editar() {
     clearTimeout(espera)
     if (mudou) salvar() // o último clique antes do Editar ainda não tinha ido
@@ -309,7 +318,7 @@
   <a class="ir campanha" href={voltar}><span class="seta" aria-hidden="true">←</span> Conflitos de {campanha.nome}</a>
   {#if c && modo === 'jogo'}
     <span class="acoes-topo">
-      <small>{salvando ? 'Salvando…' : mudou ? 'Salvando em instantes…' : '✓ Salvo'}</small>
+      <small>{salvando ? 'Salvando…' : erro ? 'Não salvo ainda' : mudou ? 'Salvando em instantes…' : tela.esperando ? 'Guardado neste navegador' : '✓ Salvo'}</small>
       <button class="secundario" onclick={editar} disabled={salvando}>Editar conflito</button>
     </span>
   {/if}

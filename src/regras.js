@@ -181,6 +181,49 @@ export const ARTEFATOS = [
 ]
 export const novoArtefato = ([nome, escassez, nota, campos]) => novoItem(nome, { escassez, nota, ...campos })
 
+// Características para montar um Artefato (págs. 97 e 98): [nome, categoria, efeito resumido, o que muda no item].
+// A Escassez do Artefato é a soma das categorias. Os da lista do livro nem sempre seguem essa conta
+export const CARACTERISTICAS_DE_ITEM = [
+  ['Frágil', -1, 'gasta-se com 1 Pressão a menos; se Defeituoso, quebra no próximo uso.', { resistencia: -1 }],
+  ['Improvisado', -1, '−1 Sucesso ao usar; 1 Adaptação cancela isso.'],
+  ['Pesado', -1, '−1 Sucesso em movimento e furtividade; ocupa 2 espaços.', { espacos: 2 }],
+  ['Uso Único', -1, 'acaba depois de usado.', { usos: 1 }],
+  ['Ágil', 1, 'no ataque, use Reação no lugar de Potência.'],
+  ['Discreto', 1, 'não ocupa espaço nem é notado enquanto guardado.', { espacos: 0 }],
+  ['Espaçoso', 1, 'a mochila ganha 2 espaços; pode repetir.', { espacos: 0, extra: 2 }],
+  ['Iluminador', 1, '6 m por nível de Qualidade; uso longo demais gasta 1 nível.'],
+  ['Letal', 1, '1× por dia, troque Adaptações por Sucessos. Outra vez no dia: +1 Sucesso, mas perde 1 nível de Qualidade.'],
+  ['Protetivo', 1, '1× por cena, evite perder 1 de Saúde. Outra vez na cena: perde 1 nível de Qualidade.'],
+  ['Restaurador', 1, 'cada uso alimenta 1 pessoa por um dia e dá +1 de Saúde na próxima recuperação. Não acumula.', { usos: 6 }],
+  ['Durável', 2, 'aguenta 1 Pressão a mais.', { resistencia: 1 }],
+  ['Eficiente', 2, '1× por dia, troque 1d6 por 1d10. Outra vez no dia: perde 1 nível de Qualidade.'],
+  ['Medicinal', 2, 'cada uso cancela 1 Pressão num teste de tratamento; por teste, até a sua Medicina. Se for de Uso Único, cancela até 2.', { usos: 6 }],
+  ['Adrenalina', 3, '+6 de Saúde até o próximo repouso. Repetir no mesmo dia pede Resolução + Atletismo: +6 ou −8. No repouso, −1 de Determinação por uso.', { usos: 6 }],
+  ['Armadura', 3, 'até 3× por cena, evite perder 1 de Saúde. Gastar as 3 na mesma cena baixa 1 nível de Qualidade.'],
+  ['Explosivo', 4, 'atinge uma área, destrói estruturas e causa 4d10 de dano em todos nela. Já é de uso único.', { usos: 1 }],
+  ['Inflamável', 4, 'gaste 1 nível de Qualidade para incendiar uma área. 3d10 de dano; quem não investir 1 Sucesso e 1 Adaptação sofre mais 2d10 no fim do turno.']
+]
+// Uma já traz a outra, ou uma desmente a outra
+const NAO_COMBINAM = [['Explosivo', 'Uso Único'], ['Pesado', 'Discreto'], ['Frágil', 'Durável']]
+export const impedida = (nome, escolhidas) => NAO_COMBINAM.find((par) => par.includes(nome) && par.some((n) => n !== nome && escolhidas[n]))?.find((n) => n !== nome)
+
+// escolhidas = { nome da Característica: quantas vezes }
+export function montarItem(nome, escolhidas, escassezComum = 2, qualidade = 3) {
+  const lista = CARACTERISTICAS_DE_ITEM.filter(([n]) => escolhidas[n])
+  const campos = { escassez: lista.length ? limitar(somar(lista.map(([n, c]) => c * escolhidas[n])), 6) : escassezComum, qualidade }
+  for (const [n, , , muda] of lista) {
+    for (const [k, v] of Object.entries(muda ?? {})) {
+      if (k === 'usos') campos.usos = Math.min(campos.usos ?? v, v) // Uso Único vence os 6 usos
+      else if (k === 'espacos') campos.espacos = Math.max(campos.espacos ?? v, v) // Pesado vence
+      else campos[k] = (campos[k] ?? 0) + v * escolhidas[n]
+    }
+  }
+  campos.nota = lista.map(([n, , efeito]) => (n === 'Espaçoso' ? `Espaçoso: a mochila ganha ${2 * escolhidas[n]} espaços.` : `${n}: ${efeito}`)).join(' ')
+  return novoItem(nome.trim(), campos)
+}
+// custo sugerido do teste com Manufaturas (pág. 95): 1 Sucesso por nível de Escassez e 1 Adaptação a cada 2 Sucessos
+export const custoCriar = (escassez) => ({ A: escassez, B: Math.floor(escassez / 2) })
+
 export const itensDoPacote = (nome) => PACOTES[nome].map(([item]) => item).join(', ')
 
 // Assimilações (Livro Base, cap. 4): cada naipe do baralho é uma categoria (pág. 123–124).
@@ -666,6 +709,38 @@ export function mudarQualidade(item, nivel) {
   item.desgaste = 0
 }
 
+// Efeitos com vezes contadas (págs. 95 e 98): [período, vezes, dá para usar outra vez perdendo 1 nível de Qualidade].
+// O item tem o efeito se a Observação traz "Letal:" etc., como nos Artefatos do livro e nos criados pelo Assimilador
+const LIMITADOS = { Letal: ['dia', 1, true], Eficiente: ['dia', 1, true], Protetivo: ['cena', 1, true], Armadura: ['cena', 3, false] }
+// 'Qualidade' = o Sucesso a mais dos itens acima do Padrão, por sessão. gastos = { efeito: vezes usadas no período }
+export function efeitosContados(item) {
+  if (!item.qualidade) return []
+  const lista = Object.entries(LIMITADOS).filter(([n]) => new RegExp(`(^|\\s)${n}:`).test(item.nota))
+  if (item.qualidade > 3) lista.push(['Qualidade', ['sessão', item.qualidade - 3, false]])
+  return lista.map(([nome, [periodo, vezes, extra]]) => {
+    const usou = item.gastos?.[nome] ?? 0
+    // baixa a Qualidade: a vez extra e, na Armadura, a terceira da cena
+    const custa = (n) => (extra && n > vezes) || (nome === 'Armadura' && n === vezes)
+    return {
+      nome, periodo, vezes, usou,
+      pode: usou < vezes + (extra ? 1 : 0),
+      custa: custa(usou + 1),
+      volta: usou > 0 && !custa(usou) // engano: só devolve o que não mexeu na Qualidade
+    }
+  })
+}
+export function usarEfeito(item, nome) {
+  const e = efeitosContados(item).find((x) => x.nome === nome)
+  if (!e?.pode) return
+  item.gastos = { ...item.gastos, [nome]: e.usou + 1 }
+  if (e.custa) mudarQualidade(item, item.qualidade - 1)
+}
+function liberarEfeitos(f, ...periodos) {
+  for (const item of f.itens) {
+    if (item.gastos) item.gastos = Object.fromEntries(Object.entries(item.gastos).filter(([n]) => !periodos.includes(LIMITADOS[n]?.[0] ?? 'sessão')))
+  }
+}
+
 // o que dá para fazer num teste com Manufaturas (pág. 95): recuperar um nível perdido custa AA; passar do que já teve, AABB.
 // Tirar só o desgaste não está no livro: segue o custo de recuperar. nivel = a Qualidade se der certo; mudar zera o desgaste
 export function oficina(item) {
@@ -793,7 +868,15 @@ export function tempoRecuperacao(f) {
   const n = nivel && nivel + (f.tratamento ?? 0)
   return n >= 5 ? 'repouso' : n >= 3 ? 'semana' : null
 }
-export const fimDeCena = (f) => (f.assPontos = f.ass ?? 0) // pág. 60
+export function fimDeCena(f) {
+  f.assPontos = f.ass ?? 0 // pág. 60
+  liberarEfeitos(f, 'cena')
+}
+export function novaSessao(f) {
+  f.origensUsadas = []
+  f.reparou = false
+  liberarEfeitos(f, 'sessão')
+}
 // Repouso completo (págs. 60 e 67): 1 + Resolução de Determinação e, se já for o tempo, 1 + Potência de Saúde.
 // Uma semana vale 7 repousos, mais a Recuperação semanal
 export function descansar(f, semana = false) {
@@ -804,6 +887,7 @@ export function descansar(f, semana = false) {
   else if (tempo === 'semana' && semana) regenerar(f, cura)
   f.det = limitar((f.det ?? 0) + dias * (1 + f.instintos['Resolução']), 10 - (f.ass ?? 0))
   fimDeCena(f)
+  liberarEfeitos(f, 'dia')
 }
 
 // Símbolos dos dados mantidos, já sem os Sucessos da penalidade e as Adaptações gastas para ignorá-la

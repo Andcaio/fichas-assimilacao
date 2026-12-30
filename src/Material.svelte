@@ -2,11 +2,12 @@
   import * as banco from './banco.js'
   import { valorTotal, balanceamento, avisosLigados, novoConflito } from './conflito.js'
 
-  // Lista do material do Assimilador: tabela = 'conflitos' | 'npcs'
+  // Lista do material do Assimilador: tabela = 'conflitos' | 'npcs' | 'refugios'
   let { campanha, tabela } = $props()
   const TEXTO = {
     conflitos: { novo: '+ Novo Conflito', vazio: 'Nenhum Conflito ainda. Monte a partitura da próxima cena de clímax.' },
-    npcs: { novo: '+ Novo NPC', vazio: 'Nenhum NPC ainda. Cada um tem uma ficha completa, como a dos Infectados.' }
+    npcs: { novo: '+ Novo NPC', vazio: 'Nenhum NPC ainda. Cada um tem uma ficha completa, como a dos Infectados.' },
+    refugios: { novo: '+ Novo Refúgio', vazio: 'Nenhum Refúgio ainda. Pode ser o lar do grupo ou uma comunidade vizinha.' }
   }
 
   const nCampanha = campanha.campanha_jogadores?.length || 1
@@ -34,6 +35,12 @@
         {#if tabela === 'npcs'}
           <span class="retrato">{#if d.foto}<img src={d.foto} alt="" />{:else}{(d.nome || '?').trim()[0]}{/if}</span>
           <span class="texto"><strong>{d.nome || 'Sem nome'}</strong>{#if d.ocupacao}<small>{d.ocupacao}</small>{/if}</span>
+        {:else if tabela === 'refugios'}
+          <span class="texto">
+            <strong>{d.nome || 'Sem nome'}</strong>
+            <small>População {d.populacao ?? 0} · Moral {d.moral} · semana {d.semana}</small>
+            <small>{d.visivel ? 'Os jogadores veem' : 'Só você vê'}</small>
+          </span>
         {:else}
           <span class="texto">
             <strong>{d.nome || 'Sem nome'}</strong>

@@ -286,6 +286,48 @@ test('Artefatos: mochila maior e resistência ao desgaste', () => {
   for (const [, escassez, nota] of ARTEFATOS) assert.ok(escassez <= 4 && nota.length <= 200) // 200 = limite do campo Observação
 })
 
+test('criar Artefato: a Escassez soma as categorias e as Características mudam o item', () => {
+  const molotov = montarItem(' Coquetel molotov ', { Frágil: 1, Improvisado: 1, 'Uso Único': 1, Inflamável: 1 })
+  assert.deepEqual([molotov.nome, molotov.escassez, molotov.usos, molotov.resistencia], ['Coquetel molotov', 1, 1, -1]) // exemplo da pág. 97
+  const bolsa = montarItem('Bolsa', { Espaçoso: 2, Pesado: 1 })
+  assert.deepEqual([bolsa.escassez, bolsa.extra, bolsa.espacos], [1, 4, 2])
+  assert.equal(montarItem('Kit', { Medicinal: 1, 'Uso Único': 1 }).usos, 1)
+  assert.equal(montarItem('Pau', { Improvisado: 1 }).escassez, 0) // a escala vai de 0 a 6
+  assert.equal(montarItem('Bomba', { Explosivo: 1, Armadura: 1 }).escassez, 6)
+  const faca = montarItem('Faca', {}, 1, 4)
+  assert.deepEqual([faca.escassez, faca.qualidade, faca.espacos, faca.nota, faca.usos], [1, 4, 1, '', undefined])
+  assert.deepEqual([0, 1, 2, 5].map((e) => Object.values(custoCriar(e))), [[0, 0], [1, 0], [2, 1], [5, 2]])
+  assert.equal(impedida('Uso Único', { Explosivo: 1 }), 'Explosivo')
+  assert.equal(impedida('Uso Único', { Frágil: 1 }), undefined)
+})
+
+test('efeitos contados: por dia, cena e sessão; a vez extra custa Qualidade', () => {
+  const f = novaFicha()
+  const doLivro = (nome) => novoArtefato(ARTEFATOS.find(([n]) => n === nome))
+  f.itens = [doLivro('Revólver'), doLivro('Colete tático'), montarItem('Escudo', { Protetivo: 1 }, 2, 5), novoItem('Corda', { nota: 'nada letal: só amarra' })]
+  const [arma, colete, escudo, corda] = f.itens
+  const estado = (item) => efeitosContados(item).map((e) => [e.nome, e.usou, e.pode, e.custa])
+  assert.deepEqual(estado(arma), [['Letal', 0, true, false], ['Eficiente', 0, true, false]])
+  assert.deepEqual(estado(corda), [])
+  usarEfeito(arma, 'Letal')
+  assert.deepEqual([arma.qualidade, estado(arma)[0]], [3, ['Letal', 1, true, true]])
+  usarEfeito(arma, 'Letal') // de novo no mesmo dia
+  usarEfeito(arma, 'Letal') // não há terceira
+  assert.deepEqual([arma.qualidade, estado(arma)[0]], [2, ['Letal', 2, false, true]])
+  for (let n = 0; n < 4; n++) usarEfeito(colete, 'Armadura')
+  assert.deepEqual([colete.qualidade, colete.gastos.Armadura], [2, 3]) // a 3ª da cena baixa um nível
+  usarEfeito(escudo, 'Protetivo')
+  usarEfeito(escudo, 'Qualidade')
+  fimDeCena(f)
+  assert.deepEqual([arma.gastos, colete.gastos, escudo.gastos], [{ Letal: 2 }, {}, { Qualidade: 1 }])
+  descansar(f)
+  assert.deepEqual([arma.gastos, escudo.gastos], [{}, { Qualidade: 1 }])
+  novaSessao(f)
+  assert.deepEqual([escudo.gastos, corda.gastos], [{}, undefined])
+  arma.qualidade = 0
+  assert.deepEqual(efeitosContados(arma), []) // quebrado não se usa
+})
+
 test('ficha antiga: os quadradinhos do inventário viram itens', () => {
   const velha = (pacote, n) => ({ ...novaFicha(), itens: undefined, pacote, inventario: Array.from({ length: 10 }, (_, i) => i < n) })
   const f = atualizar(velha('Nômade', 7))
@@ -427,7 +469,7 @@ test('processo de mutação: sem símbolos não abre; Clareza anula as Pressões
   assert.equal(new Set(f.mutacao.cartas.map(String)).size, 13)
 })
 
-import { perdido, totalPressoes, confirmarPerda, ARTEFATOS, novoArtefato, capacidade, novoItem, desgastar, mudarQualidade, oficina, espacosUsados, PACOTES } from './regras.js'
+import { efeitosContados, usarEfeito, fimDeCena, novaSessao, montarItem, custoCriar, impedida, perdido, totalPressoes, confirmarPerda, ARTEFATOS, novoArtefato, capacidade, novoItem, desgastar, mudarQualidade, oficina, espacosUsados, PACOTES } from './regras.js'
 
 test('10 Pressões (Inoportunas + teste em andamento) perdem o Infectado; Clareza antes do repouso evita', () => {
   const f = novaFicha()
