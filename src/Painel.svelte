@@ -1,7 +1,7 @@
 <script>
   import {
     INSTINTOS, CONHECIMENTOS, PRATICAS, GERACOES, CARACTERISTICAS, buscarCaracteristica, custo, RESUMOS, PACOTES,
-    rolar, rolarAssimilada, podeMarcar, clicar, criacao, xpTotal, bloqueio, atende, escolherPacote,
+    rolar, rolarAssimilada, liberarInstintos, podeMarcar, clicar, criacao, xpTotal, bloqueio, atende, escolherPacote,
     NAIPES, ASSIMILACOES, descreverCusto, mudarAssimilacao, rolarTesteAssimilacao,
     linhaMutacao, mutacoesDe, pressoesInoportunas, clarezaDeterminacao, inoportunas, anularPressao,
     custoAssimilada, pagarAssimilada, devolverAssimilada, guardarTeste, perdido, totalPressoes,
@@ -206,7 +206,7 @@
     if (teste) {
       resultado = rolarTesteAssimilacao(ficha.ass)
       // passou pela mutação em jogo: Instintos podem subir com Experiência (pág. 248); o teste inicial não conta
-      if (ficha.assimilar !== 'inicial') ficha.instintoLiberado = true
+      if (ficha.assimilar !== 'inicial') liberarInstintos(ficha)
       mantidos = resultado.map((_, i) => i)
       teste = false
       guardarTeste(ficha, resultado) // os pontos ficam na ficha até escolher as mutações

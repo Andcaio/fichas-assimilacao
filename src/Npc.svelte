@@ -2,7 +2,7 @@
   import { onDestroy } from 'svelte'
   import { confirmar } from './aviso.svelte.js'
   import Painel from './Painel.svelte'
-  import { novaFicha, atualizar, encerrarCriacao } from './regras.js'
+  import { novaFicha, atualizar, encerrarCriacao, gastarLiberacao } from './regras.js'
   import * as banco from './banco.js'
   import { tela } from './tela.svelte.js'
 
@@ -65,6 +65,7 @@
 
   async function salvar() {
     const editava = editando // o salvamento automático não fecha uma edição aberta depois dele
+    gastarLiberacao(f)
     if (f.criacao) encerrarCriacao(f)
     salvando = true
     erro = ''

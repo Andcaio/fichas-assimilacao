@@ -5,7 +5,7 @@ import {
   custo, atende, criacao, buscarCaracteristica, podeMarcar, mudarDeterminacao, bloqueio,
   aindaCabe, CARACTERISTICAS, RESUMOS, escolherPacote, atualizar, rolar, rolarAssimilada,
   NAIPES, ASSIMILACOES, descreverCusto, rolarTesteAssimilacao,
-  mutacoesDe, pressoesInoportunas, linhaMutacao, clarezaDeterminacao, anularPressao, encerrarCriacao,
+  mutacoesDe, liberarInstintos, gastarLiberacao, pressoesInoportunas, linhaMutacao, clarezaDeterminacao, anularPressao, encerrarCriacao,
   custoAssimilada, pagarAssimilada, devolverAssimilada,
   nivelSaude, penalidadeSaude, sofrerDano, descansar, tempoRecuperacao, contarMantidos
 } from './regras.js'
@@ -532,4 +532,21 @@ test('perda confirmada continua valendo sem os pontos do teste', () => {
   assert.deepEqual([totalPressoes(f), perdido(f)], [11, true])
   f.perdeu = 0 // desfeita no Editar
   assert.equal(perdido(f), false)
+})
+
+test('Instintos: a liberação dura até salvar com algum mais alto', () => {
+  const f = novaFicha()
+  encerrarCriacao(f)
+  liberarInstintos(f)
+  gastarLiberacao(f) // salvou sem subir nada: continua
+  f.instintos.Potência = 3
+  const recarregada = atualizar(JSON.parse(JSON.stringify(f))) // F5 no meio da edição
+  gastarLiberacao(recarregada)
+  assert.equal(recarregada.instintoLiberado, false)
+  const antiga = atualizar({ ...JSON.parse(JSON.stringify(f)), instintoLiberado: true })
+  gastarLiberacao(antiga)
+  assert.ok(antiga.instintoLiberado) // de antes desta mudança: segue liberada
+  antiga.instintos.Potência = 4
+  gastarLiberacao(antiga)
+  assert.equal(antiga.instintoLiberado, false)
 })

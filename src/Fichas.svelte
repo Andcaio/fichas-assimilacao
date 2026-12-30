@@ -12,7 +12,7 @@
   import Entregas from './Entregas.svelte'
   import OpcoesDados from './OpcoesDados.svelte'
   import { lembrar } from './recentes.js'
-  import { novaFicha, atualizar, encerrarCriacao, INSTINTOS, perdido } from './regras.js'
+  import { novaFicha, atualizar, encerrarCriacao, gastarLiberacao, perdido } from './regras.js'
   import { temBanco, baixar, enviar, apagar, paraBanco, mesclar, campanhas, escolherFicha, enviarRolagem, nomeDe, traduzir, canalDados, pendencias } from './banco.js'
 
   // usuario = conta logada (null sem banco). Cada conta tem a sua cópia local, para quem divide o
@@ -226,8 +226,7 @@
   }
   function salvar() {
     const f = fichas[aberta]
-    // subir Instinto gasta a liberação da última mutação
-    if (copia && INSTINTOS.some((n) => f.instintos[n] > copia.instintos[n])) f.instintoLiberado = false
+    gastarLiberacao(f)
     copia = null
     if (f.criacao) encerrarCriacao(f)
     Object.assign(f, { travada: true, nova: false, escrita: false })

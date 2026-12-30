@@ -810,6 +810,13 @@ export function encerrarCriacao(f) {
   f.instintosBase = { ...f.instintos }
 }
 
+// Uma mutação em jogo libera os Instintos (pág. 248) até salvar com algum mais alto. Guarda os níveis da hora da liberação:
+// assim o gasto é visto mesmo se a página recarregar no meio da edição
+export const liberarInstintos = (f) => (f.instintoLiberado = { ...f.instintos })
+export function gastarLiberacao(f) {
+  if (f.instintoLiberado && INSTINTOS.some((n) => f.instintos[n] > f.instintoLiberado[n])) f.instintoLiberado = false
+}
+
 // fichas salvas antes dos dois campos de Propósito Pessoal: o texto antigo vai para o 1º
 export function atualizar(f) {
   if ('propositosPessoais' in f) {
@@ -819,6 +826,7 @@ export function atualizar(f) {
   f.proposito2 ??= ''
   f.propositoColetivo2 ??= ''
   f.foto ??= ''
+  if (f.instintoLiberado === true) liberarInstintos(f) // de antes de guardar os níveis
   // o inventário era só 10 quadradinhos: viram os itens do pacote, e o que passar deles, itens sem nome
   if (!f.itens) {
     const itens = PACOTES[f.pacote] ? doPacote(f.pacote) : []
